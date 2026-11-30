@@ -1407,7 +1407,10 @@ export const CheckoutPage: React.FC = () => {
                         <div className="truncate">
                           <p className="font-semibold text-[#1A3B2B] truncate">{item.product.title}</p>
                           <p className="text-[10px] text-[#4F6355]">
-                            Qty: {item.quantity}
+                            Qty: {item.quantity} • {item.selectedColor}
+                            {item.selectedSize && item.selectedSize !== 'Free Size' && (
+                              <span> • Size: <strong>{item.selectedSize}</strong></span>
+                            )}
                             {!isAvailable && (
                               <span className="ml-1.5 text-rose-700 font-semibold">• Out of Stock</span>
                             )}

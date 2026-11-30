@@ -101,6 +101,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                     </h4>
                     <p className="text-[11px] text-[#647268] mt-0.5">
                       Color: {item.selectedColor}
+                      {item.selectedSize && item.selectedSize !== 'Free Size' && (
+                        <span> • Size: <strong className="text-[#1A3B2B]">{item.selectedSize}</strong></span>
+                      )}
                     </p>
                     <p className="text-xs font-bold text-[#1A3B2B] mt-1">
                       ₹{item.product.price.toLocaleString('en-IN')}

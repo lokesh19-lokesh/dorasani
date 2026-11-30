@@ -4,7 +4,7 @@ import { ShoppingBag, Star } from 'lucide-react';
 import { WishlistIcon } from '../common/WishlistIcon';
 import { OptimizedPicture } from '../common/OptimizedPicture';
 import type { Product } from '../../types';
-import { getColorImage, getProductTypeLabel, getStockStatusMeta } from '../../types';
+import { getColorImage, getProductTypeLabel, getStockStatusMeta, getProductPriceRange } from '../../types';
 import { useStore } from '../../context/StoreContext';
 
 interface ProductCardProps {
@@ -22,6 +22,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const { toggleWishlist, isInWishlist, addToCart, siteSettings } = useStore();
   const isWishlisted = isInWishlist(product.id);
+  const priceRange = getProductPriceRange(product);
+  const isKidsWear =
+    product.categorySlug === 'kids-wear' ||
+    product.productType === 'kids_wear' ||
+    /kid/i.test(product.categorySlug) ||
+    /kids/i.test(product.category);
   const stockMeta = getStockStatusMeta(
     product.stock,
     product.inStock ? 'active' : 'out_of_stock'
@@ -176,17 +182,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Pricing Row */}
           <div className={`flex items-center gap-1 sm:gap-1.5 ${compact ? 'mt-1' : 'mt-1.5'} flex-wrap`}>
-            <span className={`${compact ? 'text-[11.5px] sm:text-xs' : 'text-xs sm:text-sm'} font-bold text-[#1A3B2B]`}>
-              ₹{product.price.toLocaleString('en-IN')}
-            </span>
+            {isKidsWear && priceRange.hasPriceRange ? (
+              <span className={`${compact ? 'text-[11.5px] sm:text-xs' : 'text-xs sm:text-sm'} font-bold text-[#1A3B2B]`}>
+                From ₹{priceRange.minPrice.toLocaleString('en-IN')}
+              </span>
+            ) : (
+              <span className={`${compact ? 'text-[11.5px] sm:text-xs' : 'text-xs sm:text-sm'} font-bold text-[#1A3B2B]`}>
+                ₹{product.price.toLocaleString('en-IN')}
+              </span>
+            )}
             {product.mrp > product.price && (
               <span className="text-[9.5px] sm:text-[10px] text-[#8E9B92] line-through">
                 ₹{product.mrp.toLocaleString('en-IN')}
               </span>
             )}
-            {product.discountPercent && (
+            {product.discountPercent ? (
               <span className="text-[8px] sm:text-[8.5px] font-bold text-[#1A3B2B] bg-[#D0E9C0] px-1 sm:px-1.5 py-0.2 sm:py-0.5 rounded">
                 {product.discountPercent}% OFF
+              </span>
+            ) : null}
+            {isKidsWear && product.sizes && product.sizes.length > 1 && (
+              <span className="text-[8px] sm:text-[8.5px] font-medium text-[#4F6355] bg-[#FAF5EE] border border-[#D8C7B5] px-1 py-0.2 rounded ml-auto">
+                {product.sizes.length} Sizes
               </span>
             )}
           </div>

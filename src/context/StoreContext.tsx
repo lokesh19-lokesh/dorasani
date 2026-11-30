@@ -52,7 +52,7 @@ export interface AuthActionResult {
 interface StoreContextType {
   // Cart
   cart: CartItem[];
-  addToCart: (product: Product, colorName?: string, quantity?: number) => void;
+  addToCart: (product: Product, colorName?: string, quantity?: number, sizeName?: string) => void;
   updateQuantity: (itemId: string, delta: number) => void;
   removeFromCart: (itemId: string) => void;
   toggleItemSelection: (itemId: string) => void;
@@ -532,15 +532,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [hydrateAuthenticatedUser, showToast]);
 
-  const addToCart = (product: Product, colorName?: string, quantity: number = 1) => {
+  const addToCart = (product: Product, colorName?: string, quantity: number = 1, sizeName?: string) => {
     if (!product.inStock || (product.stock !== undefined && product.stock <= 0)) {
       showToast(`"${product.title}" is currently out of stock.`, 'info');
       return;
     }
     const color = colorName || product.colors[0]?.name || 'Standard';
+    const size = sizeName || (product.sizes && product.sizes.length === 1 ? product.sizes[0] : (product.sizes?.[0] || 'Free Size'));
     const maxStock = product.stock && product.stock > 0 ? product.stock : 999;
     const existingItem = cart.find(
-      (item) => item.product.id === product.id && item.selectedColor === color
+      (item) =>
+        item.product.id === product.id &&
+        item.selectedColor === color &&
+        (item.selectedSize || 'Free Size') === (size || 'Free Size')
     );
     if (existingItem && existingItem.quantity >= maxStock) {
       showToast(
@@ -551,7 +555,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     setCart((prev) => {
       const existing = prev.find(
-        (item) => item.product.id === product.id && item.selectedColor === color
+        (item) =>
+          item.product.id === product.id &&
+          item.selectedColor === color &&
+          (item.selectedSize || 'Free Size') === (size || 'Free Size')
       );
       if (existing) {
         return prev.map((item) =>
@@ -566,18 +573,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           id: `cart-${Date.now()}-${Math.random()}`,
           product,
           selectedColor: color,
+          selectedSize: size,
           quantity: Math.min(maxStock, quantity),
           selected: true,
         },
       ];
     });
-    showToast(`Added "${product.title}" to your Bag`);
+    showToast(
+      size && size !== 'Free Size'
+        ? `Added "${product.title}" (${size} • ${color}) to your Bag`
+        : `Added "${product.title}" (${color}) to your Bag`
+    );
     if (user?.id) {
       void userSyncService.logCustomerActivity(user.id, 'add_to_cart', {
         productId: product.id,
         title: product.title,
         quantity,
         color,
+        size,
+        price: product.price,
       });
     }
   };

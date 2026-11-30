@@ -65,6 +65,7 @@ export const ProductDetailPage: React.FC = () => {
 
   const [selectedImage, setSelectedImage] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('Standard');
+  const [selectedSize, setSelectedSize] = useState<string>('Free Size');
   const [quantity, setQuantity] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<'desc' | 'details' | 'care' | 'shipping' | 'reviews'>('details');
   const [pincode, setPincode] = useState('');
@@ -122,6 +123,13 @@ export const ProductDetailPage: React.FC = () => {
           (colorIdx >= 0 && live.images[colorIdx] ? live.images[colorIdx] : live.primaryImage);
         setSelectedImage(initialImg);
 
+        const querySize = searchParams.get('size');
+        const matchedSize = querySize
+          ? live.sizes?.find((s) => s.toLowerCase() === querySize.toLowerCase())
+          : undefined;
+        const initialSize = matchedSize || live.sizes?.[0] || 'Free Size';
+        setSelectedSize(initialSize);
+
         const [related, prodReviews] = await Promise.all([
           productService.getRelatedProducts(live.categorySlug, live.id, 4),
           productService.getProductReviews(live.id),
@@ -157,7 +165,31 @@ export const ProductDetailPage: React.FC = () => {
         setSelectedImage(nextImg);
       }
     }
-  }, [queryColorParam, product]);
+  }, [queryColorParam, product, selectedColor]);
+
+  // Synchronize size selection when the URL query parameter ?size= changes
+  const querySizeParam = searchParams.get('size');
+  useEffect(() => {
+    if (!product || !querySizeParam) return;
+    const match = product.sizes?.find(
+      (s) => s.toLowerCase() === querySizeParam.toLowerCase()
+    );
+    if (match && match.toLowerCase() !== selectedSize.toLowerCase()) {
+      setSelectedSize(match);
+    }
+  }, [querySizeParam, product, selectedSize]);
+
+  const handleSelectSize = (sizeName: string) => {
+    setSelectedSize(sizeName);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('size', sizeName);
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   const productJsonLd = useMemo(() => {
     if (!product) return undefined;
@@ -216,16 +248,45 @@ export const ProductDetailPage: React.FC = () => {
   const isWishlisted = isInWishlist(product.id);
   const activeColorVariant = getColorVariant(product, selectedColor);
   const activePriceAdjustment = Number(activeColorVariant?.priceAdjustment ?? 0) || 0;
-  const activePrice = Math.max(0, product.price + activePriceAdjustment);
+
+  const isKidsWear =
+    product.categorySlug === 'kids-wear' ||
+    product.productType === 'kids_wear' ||
+    /kid/i.test(product.categorySlug) ||
+    /kids/i.test(product.category) ||
+    /pattu\s*pavadai/i.test(product.title);
+
+  // Size-specific variant lookup & pricing — ONLY for Kids Wear
+  const activeSizeVariant = isKidsWear
+    ? product.sizeVariants?.find(
+        (s) => s.size.trim().toLowerCase() === selectedSize.trim().toLowerCase()
+      )
+    : undefined;
+  const sizeBasePrice =
+    isKidsWear && activeSizeVariant?.price !== undefined && activeSizeVariant.price > 0
+      ? activeSizeVariant.price
+      : product.price;
+  const sizeBaseMrp =
+    isKidsWear && activeSizeVariant?.mrp !== undefined && activeSizeVariant.mrp > 0
+      ? activeSizeVariant.mrp
+      : product.mrp > 0
+      ? product.mrp
+      : sizeBasePrice;
+
+  const activePrice = Math.max(0, sizeBasePrice + activePriceAdjustment);
   const activeMrp =
-    product.mrp > 0 ? Math.max(activePrice, product.mrp + activePriceAdjustment) : product.mrp;
+    sizeBaseMrp > 0 ? Math.max(activePrice, sizeBaseMrp + activePriceAdjustment) : sizeBaseMrp;
   const activeDiscountPercent =
     activeMrp > activePrice && activeMrp > 0
       ? Math.round(((activeMrp - activePrice) / activeMrp) * 100)
       : product.discountPercent;
-  const activeSku = activeColorVariant?.sku || product.sku;
+  const activeSku = activeSizeVariant?.sku || activeColorVariant?.sku || product.sku;
   const effectiveStock =
-    activeColorVariant?.stock !== undefined ? activeColorVariant.stock : product.stock;
+    isKidsWear && activeSizeVariant?.stock !== undefined
+      ? activeSizeVariant.stock
+      : activeColorVariant?.stock !== undefined
+      ? activeColorVariant.stock
+      : product.stock;
   const stockMeta = getStockStatusMeta(
     effectiveStock,
     product.inStock ? 'active' : 'out_of_stock'
@@ -325,19 +386,14 @@ export const ProductDetailPage: React.FC = () => {
       showToast('This item is currently out of stock.', 'info');
       return;
     }
-    const cartProduct =
-      activePrice !== product.price ||
-      activeSku !== product.sku ||
-      getColorImage(product, selectedColor) !== product.primaryImage
-        ? {
-            ...product,
-            price: activePrice,
-            mrp: activeMrp,
-            sku: activeSku,
-            primaryImage: getColorImage(product, selectedColor),
-          }
-        : product;
-    addToCart(cartProduct, selectedColor, Math.min(quantity, maxAllowedQty));
+    const cartProduct = {
+      ...product,
+      price: activePrice,
+      mrp: activeMrp,
+      sku: activeSku,
+      primaryImage: getColorImage(product, selectedColor),
+    };
+    addToCart(cartProduct, selectedColor, Math.min(quantity, maxAllowedQty), selectedSize);
   };
 
   const handleBuyNow = () => {
@@ -345,19 +401,14 @@ export const ProductDetailPage: React.FC = () => {
       showToast('This item is currently out of stock.', 'info');
       return;
     }
-    const cartProduct =
-      activePrice !== product.price ||
-      activeSku !== product.sku ||
-      getColorImage(product, selectedColor) !== product.primaryImage
-        ? {
-            ...product,
-            price: activePrice,
-            mrp: activeMrp,
-            sku: activeSku,
-            primaryImage: getColorImage(product, selectedColor),
-          }
-        : product;
-    addToCart(cartProduct, selectedColor, Math.min(quantity, maxAllowedQty));
+    const cartProduct = {
+      ...product,
+      price: activePrice,
+      mrp: activeMrp,
+      sku: activeSku,
+      primaryImage: getColorImage(product, selectedColor),
+    };
+    addToCart(cartProduct, selectedColor, Math.min(quantity, maxAllowedQty), selectedSize);
     navigate('/checkout');
   };
 
@@ -652,9 +703,9 @@ export const ProductDetailPage: React.FC = () => {
                 <span className="font-semibold text-[#1A3B2B]">
                   Color: <span className="text-[#285A3C] font-bold">{selectedColor}</span>
                 </span>
-                {product.sizes && product.sizes.length > 0 && (
+                {(!product.sizes || (product.sizes.length === 1 && product.sizes[0] === 'Free Size')) && (
                   <span className="text-[#4F6355] font-medium">
-                    Size: {product.sizes.join(', ')}
+                    {product.length || 'Free Size'}
                   </span>
                 )}
               </div>
@@ -690,6 +741,76 @@ export const ProductDetailPage: React.FC = () => {
                 })}
               </div>
             </div>
+
+            {/* Interactive Size Selector & Dynamic Size Pricing */}
+            {product.sizes &&
+              product.sizes.length > 0 &&
+              (product.sizes.length > 1 ||
+                product.sizes[0] !== 'Free Size' ||
+                (product.sizeVariants && product.sizeVariants.length > 0)) && (
+                <div className="space-y-2.5 pt-3 border-t border-[#F0E6D8]">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#1A3B2B]">
+                      <span>Select Size:</span>
+                      <span className="text-[#285A3C] font-bold bg-[#FAF5EE] px-2 py-0.5 rounded border border-[#D8C7B5]">
+                        {selectedSize}
+                      </span>
+                      {isKidsWear && activeSizeVariant?.price !== undefined && (
+                        <span className="text-[#7A1230] font-bold">
+                          • ₹{activeSizeVariant.price.toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </div>
+                    {isKidsWear ? (
+                      <span className="text-[11px] text-[#4F6355] font-semibold flex items-center gap-1">
+                        <span>👶 Age-wise fitting</span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-[#8E9B92]">Select fit</span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {product.sizes.map((s) => {
+                      const isSelected = selectedSize.trim().toLowerCase() === s.trim().toLowerCase();
+                      const sizeOpt = isKidsWear
+                        ? product.sizeVariants?.find(
+                            (v) => v.size.trim().toLowerCase() === s.trim().toLowerCase()
+                          )
+                        : undefined;
+                      const isSizeOut = sizeOpt?.stock !== undefined && sizeOpt.stock <= 0;
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => handleSelectSize(s)}
+                          disabled={isSizeOut}
+                          aria-pressed={isSelected}
+                          className={`group px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all text-left flex flex-col justify-center min-w-[72px] cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#285A3C] text-white border-[#285A3C] shadow-sm scale-102 ring-2 ring-[#285A3C]/20'
+                              : isSizeOut
+                              ? 'bg-[#F5F5F0] text-[#A0A0A0] border-[#E5E5E0] cursor-not-allowed line-through'
+                              : 'bg-white text-[#1A3B2B] border-[#D8C7B5] hover:border-[#285A3C] hover:bg-[#FAF5EE]'
+                          }`}
+                          aria-label={`Select size ${s}${isKidsWear && sizeOpt?.price ? ` at ₹${sizeOpt.price}` : ''}`}
+                        >
+                          <span className="font-bold leading-tight">{s}</span>
+                          {isKidsWear && sizeOpt?.price !== undefined && (
+                            <span
+                              className={`text-[10px] font-semibold mt-0.5 leading-tight ${
+                                isSelected ? 'text-[#EDE2D4]' : 'text-[#7A1230]'
+                              }`}
+                            >
+                              ₹{sizeOpt.price.toLocaleString('en-IN')}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
             {/* Quantity Selector & Real Stock Status */}
             <div className="flex flex-wrap items-center gap-4 pt-1">

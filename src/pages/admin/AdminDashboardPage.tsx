@@ -515,6 +515,15 @@ interface ProductColorDraft {
   image: string;
 }
 
+export interface ProductSizeDraft {
+  id?: string;
+  size: string;
+  price: number;
+  mrp: number;
+  stock?: number;
+  sku?: string;
+}
+
 export function getSuggestedColorName(hex: string, index = 0): string {
   const cleanHex = (hex || '').trim().toLowerCase();
   const known: Record<string, string> = {
@@ -582,6 +591,7 @@ interface ProductFormState {
   specificationsSubCategory: string;
   specificationsTagsText: string;
   colors: ProductColorDraft[];
+  sizes: ProductSizeDraft[];
   imagesText: string;
   description: string;
 }
@@ -610,6 +620,7 @@ const DEFAULT_PRODUCT_FORM: ProductFormState = {
   specificationsSubCategory: '',
   specificationsTagsText: '',
   colors: [],
+  sizes: [],
   imagesText: '/assets/products/kanjivaram_silk_saree.jpg',
   description: '',
 };
@@ -1513,6 +1524,41 @@ export const AdminDashboardPage: React.FC = () => {
       image: c.image || (sortedUrls[i] ? sortedUrls[i] : ''),
     }));
 
+    const rawSizesList: any[] = Array.isArray(existingSpecs.sizeVariants)
+      ? existingSpecs.sizeVariants
+      : Array.isArray(existingSpecs.sizes) &&
+        existingSpecs.sizes.some((s: any) => typeof s === 'object' && s && (s.size || s.price))
+      ? existingSpecs.sizes
+      : [];
+
+    let initialSizes: ProductSizeDraft[] = [];
+    if (rawSizesList.length > 0) {
+      initialSizes = rawSizesList
+        .filter((s: any) => s && (typeof s.size === 'string' || typeof s.name === 'string'))
+        .map((s: any) => ({
+          size: String(s.size || s.name).trim(),
+          price: Number(s.price || p.price_inr || 0),
+          mrp: Number(s.mrp || p.mrp_inr || p.price_inr || 0),
+          stock:
+            s.stock !== undefined && Number.isFinite(Number(s.stock))
+              ? Math.max(0, Math.round(Number(s.stock)))
+              : undefined,
+          sku: s.sku ? String(s.sku).trim() : undefined,
+        }));
+    } else if (Array.isArray(existingSpecs.sizes) && existingSpecs.sizes.length > 0) {
+      const filtered = existingSpecs.sizes.filter(
+        (s: any) => typeof s === 'string' && s.trim() && s.trim().toLowerCase() !== 'free size'
+      );
+      if (filtered.length > 0) {
+        initialSizes = filtered.map((s: string) => ({
+          size: s.trim(),
+          price: Number(p.price_inr ?? 0),
+          mrp: Number(p.mrp_inr ?? p.price_inr ?? 0),
+          stock: undefined,
+        }));
+      }
+    }
+
     setEditingProductId(p.id);
     setProductSlugTouched(true);
     setProductFormError(null);
@@ -1555,6 +1601,7 @@ export const AdminDashboardPage: React.FC = () => {
         ? existingSpecs.tags.join(', ')
         : '',
       colors: resolvedColors,
+      sizes: initialSizes,
       imagesText:
         sortedUrls.length > 0
           ? sortedUrls.join('\n')
@@ -1631,6 +1678,59 @@ export const AdminDashboardPage: React.FC = () => {
       delete nextSpecs.colors;
     }
 
+    const selectedSaveCat = categories.find((c) => c.id === productForm.category_id);
+    const isKidsWearItem =
+      productForm.product_type === 'kids_wear' ||
+      (selectedSaveCat &&
+        (selectedSaveCat.slug === 'kids-wear' ||
+          selectedSaveCat.slug.includes('kid') ||
+          /kids/i.test(selectedSaveCat.name))) ||
+      /kids/i.test(cleanTitle) ||
+      /kids/i.test(cleanSlug) ||
+      /pattu\s*pavadai/i.test(cleanTitle) ||
+      /pattu\s*pavadai/i.test(cleanSub);
+
+    const cleanSizes = isKidsWearItem
+      ? productForm.sizes
+          .filter((s) => s && typeof s.size === 'string' && s.size.trim())
+          .map((s) => {
+            const sPrice = Number(s.price);
+            const sMrp = Number(s.mrp);
+            const finalPrice = Number.isFinite(sPrice) && sPrice > 0 ? sPrice : price;
+            const finalMrp =
+              Number.isFinite(sMrp) && sMrp >= finalPrice
+                ? sMrp
+                : mrp > finalPrice
+                ? mrp
+                : finalPrice;
+            return {
+              size: s.size.trim(),
+              price: finalPrice,
+              mrp: finalMrp,
+              stock:
+                s.stock !== undefined && s.stock !== null && Number.isFinite(Number(s.stock))
+                  ? Math.max(0, Math.round(Number(s.stock)))
+                  : undefined,
+              sku: s.sku?.trim() || undefined,
+            };
+          })
+      : [];
+
+    if (isKidsWearItem && cleanSizes.length > 0) {
+      nextSpecs.sizeVariants = cleanSizes;
+      nextSpecs.sizes = cleanSizes.map((s) => s.size);
+    } else {
+      delete nextSpecs.sizeVariants;
+      if (!Array.isArray(nextSpecs.sizes) || nextSpecs.sizes.length === 0) {
+        nextSpecs.sizes = ['Free Size'];
+      }
+    }
+
+    const effectivePrice =
+      isKidsWearItem && cleanSizes.length > 0 ? Math.min(...cleanSizes.map((s) => s.price)) : price;
+    const lowestSizeMatch = cleanSizes.find((s) => s.price === effectivePrice);
+    const effectiveMrp = lowestSizeMatch ? lowestSizeMatch.mrp : mrp;
+
     const finalStatus =
       stock <= 0 && productForm.status === 'active'
         ? 'out_of_stock'
@@ -1645,8 +1745,8 @@ export const AdminDashboardPage: React.FC = () => {
       subtitle: productForm.subtitle.trim() || undefined,
       category_id: productForm.category_id || null,
       product_type: productForm.product_type || productTypesList[0]?.value || 'saree',
-      price_inr: price,
-      mrp_inr: mrp,
+      price_inr: effectivePrice,
+      mrp_inr: effectiveMrp,
       stock_quantity: stock,
       status: finalStatus,
       fabric: productForm.fabric.trim() || undefined,
@@ -3558,6 +3658,18 @@ export const AdminDashboardPage: React.FC = () => {
     .split(/\r?\n|,/)
     .map((u) => u.trim())
     .filter(Boolean);
+
+  const selectedFormCat = categories.find((c) => c.id === productForm.category_id);
+  const isKidsWearFormProduct =
+    productForm.product_type === 'kids_wear' ||
+    (selectedFormCat &&
+      (selectedFormCat.slug === 'kids-wear' ||
+        selectedFormCat.slug.includes('kid') ||
+        /kids/i.test(selectedFormCat.name))) ||
+    /kids/i.test(productForm.title) ||
+    /kids/i.test(productForm.slug) ||
+    /pattu\s*pavadai/i.test(productForm.title) ||
+    /pattu\s*pavadai/i.test(productForm.specificationsSubCategory);
 
   const sortedCategories = [...categories].sort((a, b) => {
     const pDiff = (a.parent_id ? 1 : 0) - (b.parent_id ? 1 : 0);
@@ -8825,6 +8937,265 @@ export const AdminDashboardPage: React.FC = () => {
               ))}
             </div>
           </fieldset>
+
+          {/* Sizes & Size-Based Pricing — ONLY FOR KIDS WEAR */}
+          {isKidsWearFormProduct && (
+            <div className="space-y-3 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE]/70 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-[#1A3B2B] flex items-center gap-1.5">
+                    <span>👶 Kids Wear Age &amp; Size-Based Pricing</span>
+                    <span className="text-[10px] bg-[#D0E9C0] text-[#1A3B2B] font-bold px-1.5 py-0.5 rounded">
+                      Kids Wear Exclusive
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-[#4F6355]">
+                    For Kids Wear, prices depend on child age group / size. The store page updates the price dynamically when parents select a size.
+                  </p>
+                </div>
+
+                {/* Quick Preset Buttons */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseP = Number(productForm.price_inr) || 1899;
+                      const baseM = Number(productForm.mrp_inr) || 2799;
+                      const kidsAges = [
+                        { label: '1 - 2 Yrs', pRatio: 0.8 },
+                        { label: '2 - 3 Yrs', pRatio: 0.85 },
+                        { label: '3 - 4 Yrs', pRatio: 0.9 },
+                        { label: '5 - 6 Yrs', pRatio: 1.0 },
+                        { label: '7 - 8 Yrs', pRatio: 1.1 },
+                        { label: '9 - 10 Yrs', pRatio: 1.2 },
+                        { label: '11 - 12 Yrs', pRatio: 1.3 },
+                      ];
+                      const generated: ProductSizeDraft[] = kidsAges.map((age) => {
+                        const calcPrice = Math.round((baseP * age.pRatio) / 100) * 100 - 1;
+                        const calcMrp = Math.round((baseM * age.pRatio) / 100) * 100 - 1;
+                        return {
+                          size: age.label,
+                          price: Math.max(499, calcPrice),
+                          mrp: Math.max(calcPrice, calcMrp),
+                          stock: Math.max(1, Math.round(productForm.stock_quantity / kidsAges.length) || 5),
+                        };
+                      });
+                      setProductForm((prev) => ({ ...prev, sizes: generated }));
+                      showToast('Populated 7 Kids Age Sizes with graduated pricing!');
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold rounded border border-[#285A3C] bg-white text-[#285A3C] hover:bg-[#285A3C] hover:text-white transition-colors cursor-pointer"
+                  >
+                    👶 + Kids Age Sizes (1-2Y to 11-12Y)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseP = Number(productForm.price_inr) || 1899;
+                      const baseM = Number(productForm.mrp_inr) || 2799;
+                      const numericSizes = [
+                        { label: 'Size 20 (1-2Y)', pRatio: 0.8 },
+                        { label: 'Size 22 (2-3Y)', pRatio: 0.85 },
+                        { label: 'Size 24 (3-4Y)', pRatio: 0.9 },
+                        { label: 'Size 26 (5-6Y)', pRatio: 1.0 },
+                        { label: 'Size 28 (7-8Y)', pRatio: 1.1 },
+                        { label: 'Size 30 (9-10Y)', pRatio: 1.2 },
+                        { label: 'Size 32 (11-12Y)', pRatio: 1.3 },
+                      ];
+                      const generated: ProductSizeDraft[] = numericSizes.map((sz) => {
+                        const calcPrice = Math.round((baseP * sz.pRatio) / 100) * 100 - 1;
+                        const calcMrp = Math.round((baseM * sz.pRatio) / 100) * 100 - 1;
+                        return {
+                          size: sz.label,
+                          price: Math.max(499, calcPrice),
+                          mrp: Math.max(calcPrice, calcMrp),
+                          stock: Math.max(1, Math.round(productForm.stock_quantity / numericSizes.length) || 5),
+                        };
+                      });
+                      setProductForm((prev) => ({ ...prev, sizes: generated }));
+                      showToast('Populated Kids Numeric Sizes (20 to 32)!');
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold rounded border border-[#D8C7B5] bg-white text-[#1A3B2B] hover:bg-[#FAF5EE] transition-colors cursor-pointer"
+                  >
+                    + Sizes 20 to 32
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseP = Number(productForm.price_inr) || 1899;
+                      const baseM = Number(productForm.mrp_inr) || 2799;
+                      const nextIdx = productForm.sizes.length + 1;
+                      const newSizeRow: ProductSizeDraft = {
+                        size: `Size ${nextIdx}`,
+                        price: baseP,
+                        mrp: baseM,
+                        stock: 5,
+                      };
+                      setProductForm((prev) => ({ ...prev, sizes: [...prev.sizes, newSizeRow] }));
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold rounded border border-[#285A3C] bg-[#285A3C] text-white hover:bg-[#1E432D] transition-colors cursor-pointer"
+                  >
+                    + Add Size
+                  </button>
+
+                  {productForm.sizes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProductForm((prev) => ({ ...prev, sizes: [] }));
+                        showToast('Cleared size variants (reverted to single Free Size price)');
+                      }}
+                      className="px-2 py-1 text-xs font-semibold rounded border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Size Variants Table / Grid */}
+              {productForm.sizes.length === 0 ? (
+                <p className="text-xs text-[#8E9B92] italic bg-white/70 p-3 rounded-lg border border-dashed border-[#D8C7B5]">
+                  No size-specific pricing configured yet (selling price ₹{productForm.price_inr.toLocaleString('en-IN')} applies to all sizes). Click <strong>&quot;+ Kids Age Sizes&quot;</strong> above to set different prices per child age.
+                </p>
+              ) : (
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 text-[11px] font-bold text-[#4F6355] px-2 uppercase tracking-wider">
+                  <span className="col-span-3 sm:col-span-3">Size / Age</span>
+                  <span className="col-span-3 sm:col-span-2">Price (₹)</span>
+                  <span className="col-span-3 sm:col-span-2">MRP (₹)</span>
+                  <span className="col-span-2 sm:col-span-2 text-center">Discount</span>
+                  <span className="col-span-2 sm:col-span-2">Stock</span>
+                  <span className="col-span-1 sm:col-span-1 text-right">Del</span>
+                </div>
+
+                <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1">
+                  {productForm.sizes.map((sRow, sIdx) => {
+                    const rowPrice = Number(sRow.price) || 0;
+                    const rowMrp = Number(sRow.mrp) || rowPrice;
+                    const discPercent =
+                      rowMrp > rowPrice && rowMrp > 0
+                        ? Math.round(((rowMrp - rowPrice) / rowMrp) * 100)
+                        : 0;
+
+                    return (
+                      <div
+                        key={`size-row-${sIdx}`}
+                        className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-[#D8C7B5] shadow-2xs hover:border-[#285A3C] transition-colors"
+                      >
+                        <div className="col-span-3 sm:col-span-3">
+                          <input
+                            type="text"
+                            placeholder="e.g. 1 - 2 Yrs"
+                            value={sRow.size}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setProductForm((prev) => ({
+                                ...prev,
+                                sizes: prev.sizes.map((r, i) =>
+                                  i === sIdx ? { ...r, size: val } : r
+                                ),
+                              }));
+                            }}
+                            className="w-full text-xs p-1.5 rounded border border-[#D8C7B5] font-semibold text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
+                          />
+                        </div>
+
+                        <div className="col-span-3 sm:col-span-2">
+                          <div className="relative">
+                            <span className="absolute left-1.5 top-1.5 text-[10px] text-[#8E9B92]">₹</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={sRow.price}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value));
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  sizes: prev.sizes.map((r, i) =>
+                                    i === sIdx ? { ...r, price: val } : r
+                                  ),
+                                }));
+                              }}
+                              className="w-full text-xs pl-4 pr-1.5 py-1.5 rounded border border-[#D8C7B5] font-bold text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="col-span-3 sm:col-span-2">
+                          <div className="relative">
+                            <span className="absolute left-1.5 top-1.5 text-[10px] text-[#8E9B92]">₹</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={sRow.mrp}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value));
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  sizes: prev.sizes.map((r, i) =>
+                                    i === sIdx ? { ...r, mrp: val } : r
+                                  ),
+                                }));
+                              }}
+                              className="w-full text-xs pl-4 pr-1.5 py-1.5 rounded border border-[#D8C7B5] text-[#8E9B92] focus:border-[#285A3C] focus:outline-none bg-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="col-span-2 sm:col-span-2 text-center">
+                          {discPercent > 0 ? (
+                            <span className="text-[10px] font-bold text-[#1A3B2B] bg-[#D0E9C0] px-1.5 py-0.5 rounded">
+                              {discPercent}% OFF
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-[#A0A0A0]">-</span>
+                          )}
+                        </div>
+
+                        <div className="col-span-2 sm:col-span-2">
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Stock"
+                            value={sRow.stock ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value === '' ? undefined : Math.max(0, Math.round(Number(e.target.value)));
+                              setProductForm((prev) => ({
+                                ...prev,
+                                sizes: prev.sizes.map((r, i) =>
+                                  i === sIdx ? { ...r, stock: val } : r
+                                ),
+                              }));
+                            }}
+                            className="w-full text-xs p-1.5 rounded border border-[#D8C7B5] text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
+                          />
+                        </div>
+
+                        <div className="col-span-1 sm:col-span-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProductForm((prev) => ({
+                                ...prev,
+                                sizes: prev.sizes.filter((_, i) => i !== sIdx),
+                              }));
+                            }}
+                            className="p-1 rounded text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Remove size"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
           {/* Color Swatches & Per-Color Photos (Colour Shifting) */}
           <div className="space-y-3 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE]/70 p-3.5">

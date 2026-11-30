@@ -704,6 +704,9 @@ export const checkoutService = {
         productId: item.product.id,
         variantId: null,
         quantity: item.quantity,
+        selectedColor: item.selectedColor,
+        selectedSize: item.selectedSize || 'Free Size',
+        price: item.product.price,
       }));
 
       const idempotencyKey =

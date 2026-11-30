@@ -126,7 +126,8 @@ export const CartPage: React.FC = () => {
               <div className="space-y-3">
                 {cart.map((item) => {
                   const metaParts = [
-                    item.selectedColor,
+                    item.selectedColor ? `Color: ${item.selectedColor}` : null,
+                    item.selectedSize && item.selectedSize !== 'Free Size' ? `Size: ${item.selectedSize}` : null,
                     item.product.fabric || item.product.category,
                     item.product.blouseIncluded ? 'With Blouse Piece' : null,
                   ].filter(Boolean);

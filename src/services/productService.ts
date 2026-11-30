@@ -6,6 +6,7 @@ import {
   normalizeProductTypes,
   type Product,
   type ProductColorVariant,
+  type ProductSizeOption,
   type Category,
   type ServiceBenefit,
   type ProductReview,
@@ -423,7 +424,42 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
     primaryImage: safeImages[0],
     images: safeImages,
     colors,
-    sizes: Array.isArray(specs.sizes) && specs.sizes.length > 0 ? specs.sizes : ['Free Size'],
+    sizes: (() => {
+      if (Array.isArray(specs.sizeVariants) && specs.sizeVariants.length > 0) {
+        return specs.sizeVariants.map((s: any) => String(s?.size || s?.name || '').trim()).filter(Boolean);
+      }
+      if (Array.isArray(specs.sizes) && specs.sizes.length > 0) {
+        return specs.sizes.map((s: any) => (typeof s === 'string' ? s.trim() : String(s?.size || s?.name || '').trim())).filter(Boolean);
+      }
+      return ['Free Size'];
+    })(),
+    sizeVariants: (() => {
+      const raw = Array.isArray(specs.sizeVariants)
+        ? specs.sizeVariants
+        : Array.isArray(specs.sizes) && specs.sizes.some((s: any) => typeof s === 'object' && s && (s.size || s.price))
+        ? specs.sizes
+        : [];
+      if (raw.length === 0) return undefined;
+      return raw
+        .filter((s: any) => s && (typeof s.size === 'string' || typeof s.name === 'string'))
+        .map((s: any) => {
+          const sizeName = String(s.size || s.name).trim();
+          const sPrice = Number(s.price);
+          const sMrp = Number(s.mrp);
+          const finalPrice = Number.isFinite(sPrice) && sPrice > 0 ? sPrice : price;
+          const finalMrp = Number.isFinite(sMrp) && sMrp >= finalPrice ? sMrp : (mrp > finalPrice ? mrp : finalPrice);
+          return {
+            size: sizeName,
+            price: finalPrice,
+            mrp: finalMrp,
+            stock:
+              s.stock !== undefined && s.stock !== null && Number.isFinite(Number(s.stock))
+                ? Math.max(0, Math.round(Number(s.stock)))
+                : undefined,
+            sku: s.sku ? String(s.sku).trim() : undefined,
+          };
+        });
+    })(),
     stock,
     inStock: rowStatus !== 'out_of_stock' && Boolean(row.in_stock) && stock > 0,
     isNew: Boolean(row.is_new),

@@ -1,3 +1,11 @@
+export interface ProductSizeOption {
+  size: string;
+  price: number;
+  mrp: number;
+  stock?: number;
+  sku?: string;
+}
+
 export interface ProductColorVariant {
   id?: string;
   name: string;
@@ -40,6 +48,7 @@ export interface Product {
   sku?: string;
   tags?: string[];
   sizes?: string[];
+  sizeVariants?: ProductSizeOption[];
   primaryImage: string;
   images: string[];
   colors: ProductColorVariant[];
@@ -77,6 +86,44 @@ export function getColorImage(
     }
   }
   return product.primaryImage;
+}
+
+export function getSizeVariant(
+  product: Product | null | undefined,
+  selectedSize?: string | null
+): ProductSizeOption | undefined {
+  if (!product || !Array.isArray(product.sizeVariants) || product.sizeVariants.length === 0) {
+    return undefined;
+  }
+  const normalized = (selectedSize || '').trim().toLowerCase();
+  if (!normalized) return product.sizeVariants[0];
+  return (
+    product.sizeVariants.find((s) => s.size.trim().toLowerCase() === normalized) ||
+    product.sizeVariants[0]
+  );
+}
+
+export function getProductPriceRange(product: Product | null | undefined): {
+  minPrice: number;
+  maxPrice: number;
+  hasPriceRange: boolean;
+} {
+  if (!product) return { minPrice: 0, maxPrice: 0, hasPriceRange: false };
+  if (Array.isArray(product.sizeVariants) && product.sizeVariants.length > 1) {
+    const validPrices = product.sizeVariants
+      .map((s) => s.price)
+      .filter((p) => typeof p === 'number' && Number.isFinite(p) && p > 0);
+    if (validPrices.length > 1) {
+      const minPrice = Math.min(...validPrices);
+      const maxPrice = Math.max(...validPrices);
+      return {
+        minPrice,
+        maxPrice,
+        hasPriceRange: minPrice !== maxPrice,
+      };
+    }
+  }
+  return { minPrice: product.price, maxPrice: product.price, hasPriceRange: false };
 }
 
 export const LOW_STOCK_THRESHOLD = 3;
@@ -396,6 +443,7 @@ export interface CartItem {
   id: string;
   product: Product;
   selectedColor: string;
+  selectedSize?: string;
   quantity: number;
   selected: boolean;
 }
