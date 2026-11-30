@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingBag, Star } from 'lucide-react';
 import { WishlistIcon } from '../common/WishlistIcon';
 import { OptimizedPicture } from '../common/OptimizedPicture';
 import type { Product } from '../../types';
-import { getProductTypeLabel, getStockStatusMeta } from '../../types';
+import { getColorImage, getProductTypeLabel, getStockStatusMeta } from '../../types';
 import { useStore } from '../../context/StoreContext';
 
 interface ProductCardProps {
@@ -28,12 +28,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   );
   const typeLabel = getProductTypeLabel(product.productType, siteSettings.productTypes);
 
+  const initialColor = product.colors[0]?.name || 'Standard';
+  const [activeColor, setActiveColor] = useState<string>(initialColor);
+  const activeImage = getColorImage(product, activeColor) || product.primaryImage;
+
+  const productDetailUrl = `/products/${product.slug}${
+    activeColor && activeColor !== 'Standard'
+      ? `?color=${encodeURIComponent(activeColor)}`
+      : ''
+  }`;
+
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!product.inStock || stockMeta.isOutOfStock) return;
-    const color = product.colors[0]?.name || 'Standard';
-    addToCart(product, color, 1);
+    const cartProduct =
+      getColorImage(product, activeColor) !== product.primaryImage
+        ? {
+            ...product,
+            primaryImage: getColorImage(product, activeColor),
+          }
+        : product;
+    addToCart(cartProduct, activeColor, 1);
   };
 
   const handleToggleWishlist = (e: React.MouseEvent) => {
@@ -46,11 +62,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     <div className="group bg-white rounded-lg border border-[#E8DCCF] hover:border-[#D8C7B5] hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden relative h-full">
       {/* Image Container - Aspect ratio adjusted for sleek proportional fit */}
       <Link
-        to={`/products/${product.slug}`}
+        to={productDetailUrl}
         className={`relative block ${imageAspectRatio || (compact ? 'aspect-[16/11]' : 'aspect-[4/3]')} overflow-hidden bg-[#FAF5EE]`}
       >
         <OptimizedPicture
-          src={product.primaryImage}
+          key={activeImage}
+          src={activeImage}
           alt={product.title}
           sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw"
           pictureClassName="block w-full h-full"
@@ -117,11 +134,45 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Title */}
           <Link
-            to={`/products/${product.slug}`}
+            to={productDetailUrl}
             className={`block ${compact ? 'text-[11.5px] sm:text-[12.5px]' : 'text-xs sm:text-[13px]'} font-semibold text-[#1A3B2B] hover:text-[#285A3C] transition-colors line-clamp-1 leading-snug`}
           >
             {product.title}
           </Link>
+
+          {/* Color Swatch Dots if product has multiple colors */}
+          {product.colors && product.colors.length > 1 && (
+            <div className="flex items-center gap-1.5 mt-1.5 mb-0.5">
+              {product.colors.slice(0, 5).map((col, idx) => {
+                const isSelected = activeColor === col.name;
+                return (
+                  <button
+                    key={`${col.name}-${idx}`}
+                    type="button"
+                    title={col.name}
+                    aria-label={`Select ${col.name}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setActiveColor(col.name);
+                    }}
+                    onMouseEnter={() => setActiveColor(col.name)}
+                    className={`w-3.5 h-3.5 rounded-full border transition-transform cursor-pointer ${
+                      isSelected
+                        ? 'ring-1.5 ring-[#285A3C] ring-offset-1 scale-110 border-black/20'
+                        : 'border-black/15 hover:scale-110 opacity-80 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: col.hex }}
+                  />
+                );
+              })}
+              {product.colors.length > 5 && (
+                <span className="text-[9px] text-[#7A8A7E] font-medium">
+                  +{product.colors.length - 5}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Pricing Row */}
           <div className={`flex items-center gap-1 sm:gap-1.5 ${compact ? 'mt-1' : 'mt-1.5'} flex-wrap`}>

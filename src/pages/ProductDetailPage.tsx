@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Share2,
   Star,
@@ -54,6 +54,7 @@ function isLightHexColor(hex: string): boolean {
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { addToCart, toggleWishlist, isInWishlist, showToast, user, siteSettings } = useStore();
 
@@ -107,9 +108,19 @@ export const ProductDetailPage: React.FC = () => {
           return;
         }
         setProduct(live);
-        const initialColor = live.colors[0];
-        setSelectedColor(initialColor?.name || 'Standard');
-        setSelectedImage(initialColor?.image || initialColor?.images?.[0] || live.primaryImage);
+        const queryColor = searchParams.get('color');
+        const matchedColor = queryColor
+          ? live.colors.find((c) => c.name.toLowerCase() === queryColor.toLowerCase())
+          : undefined;
+        const initialColor = matchedColor || live.colors[0];
+        const colorName = initialColor?.name || 'Standard';
+        setSelectedColor(colorName);
+        const colorIdx = matchedColor ? live.colors.indexOf(matchedColor) : 0;
+        const initialImg =
+          initialColor?.image ||
+          initialColor?.images?.[0] ||
+          (colorIdx >= 0 && live.images[colorIdx] ? live.images[colorIdx] : live.primaryImage);
+        setSelectedImage(initialImg);
 
         const [related, prodReviews] = await Promise.all([
           productService.getRelatedProducts(live.categorySlug, live.id, 4),
@@ -127,6 +138,26 @@ export const ProductDetailPage: React.FC = () => {
       isMounted = false;
     };
   }, [slug]);
+
+  // Synchronize color selection when the URL query parameter ?color= changes
+  const queryColorParam = searchParams.get('color');
+  useEffect(() => {
+    if (!product || !queryColorParam) return;
+    const match = product.colors.find(
+      (c) => c.name.toLowerCase() === queryColorParam.toLowerCase()
+    );
+    if (match && match.name.toLowerCase() !== selectedColor.toLowerCase()) {
+      setSelectedColor(match.name);
+      const colorIdx = product.colors.indexOf(match);
+      const nextImg =
+        match.image ||
+        match.images?.[0] ||
+        (colorIdx >= 0 && product.images[colorIdx] ? product.images[colorIdx] : undefined);
+      if (nextImg) {
+        setSelectedImage(nextImg);
+      }
+    }
+  }, [queryColorParam, product]);
 
   const productJsonLd = useMemo(() => {
     if (!product) return undefined;
@@ -209,19 +240,31 @@ export const ProductDetailPage: React.FC = () => {
     ])
   );
   const displayedMainImage =
-    selectedImage && galleryImages.includes(selectedImage)
-      ? selectedImage
-      : activeColorVariant?.image || activeColorVariant?.images?.[0] || product.primaryImage;
+    selectedImage || activeColorVariant?.image || activeColorVariant?.images?.[0] || product.primaryImage;
 
   const handleSelectColor = (colorVariant: ProductColorVariant) => {
     setSelectedColor(colorVariant.name);
-    const nextImage = colorVariant.image || colorVariant.images?.[0] || product.primaryImage;
+    const colorIdx = product.colors.findIndex(
+      (c) => c.name.toLowerCase() === colorVariant.name.toLowerCase()
+    );
+    const nextImage =
+      colorVariant.image ||
+      colorVariant.images?.[0] ||
+      (colorIdx >= 0 && product.images[colorIdx] ? product.images[colorIdx] : product.primaryImage);
     if (nextImage) {
       setSelectedImage(nextImage);
     }
     if (colorVariant.stock !== undefined && colorVariant.stock > 0 && quantity > colorVariant.stock) {
       setQuantity(colorVariant.stock);
     }
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('color', colorVariant.name);
+        return next;
+      },
+      { replace: true }
+    );
   };
 
   const handleSelectImage = (img: string) => {
@@ -230,7 +273,30 @@ export const ProductDetailPage: React.FC = () => {
       (c) => c.image === img || (c.images && c.images.includes(img))
     );
     if (matchingColors.length === 1 && matchingColors[0].name !== selectedColor) {
-      setSelectedColor(matchingColors[0].name);
+      const targetName = matchingColors[0].name;
+      setSelectedColor(targetName);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('color', targetName);
+          return next;
+        },
+        { replace: true }
+      );
+    } else if (matchingColors.length === 0) {
+      const imgIdx = product.images.indexOf(img);
+      if (imgIdx >= 0 && product.colors[imgIdx] && product.colors[imgIdx].name !== selectedColor) {
+        const targetName = product.colors[imgIdx].name;
+        setSelectedColor(targetName);
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set('color', targetName);
+            return next;
+          },
+          { replace: true }
+        );
+      }
     }
   };
   const typeLabel = getProductTypeLabel(product.productType, siteSettings.productTypes);

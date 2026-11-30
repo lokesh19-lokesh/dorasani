@@ -366,11 +366,12 @@ export const adminService = {
     const colorImageEntries: Array<{ url: string; variantId: string | null; colorName: string }> = [];
 
     if (colors !== undefined) {
-      const cleanColors = colors
-        .filter((c) => c && typeof c.name === 'string' && c.name.trim())
-        .map((c) => ({
+      const cleanColors = colors.map((c, idx) => {
+        const rawName = typeof c?.name === 'string' ? c.name.trim() : '';
+        const name = rawName || `Color ${idx + 1}`;
+        return {
           id: c.id,
-          name: c.name.trim(),
+          name,
           hex: (c.hex || '#D2A138').trim() || '#D2A138',
           image: (c.image || c.images?.[0] || '').trim(),
           sku: c.sku?.trim() || undefined,
@@ -384,7 +385,8 @@ export const adminService = {
             Number.isFinite(Number(c.priceAdjustment))
               ? Number(c.priceAdjustment)
               : 0,
-        }));
+        };
+      });
 
       const { data: existingVariants } = await supabase
         .from('product_variants')
@@ -824,29 +826,53 @@ export const adminService = {
     }
 
     const extFromName = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    let contentType = file.type;
-    if (!contentType) {
-      if (extFromName === 'png') contentType = 'image/png';
-      else if (extFromName === 'webp') contentType = 'image/webp';
-      else if (extFromName === 'svg' && bucket === 'product-images') contentType = 'image/svg+xml';
-      else contentType = 'image/jpeg';
+    let contentType = (file.type || '').toLowerCase();
+
+    // Normalize JPEG and other common web image formats
+    if (
+      contentType === 'image/jpg' ||
+      contentType === 'image/pjpeg' ||
+      contentType === 'image/jfif' ||
+      extFromName === 'jpg' ||
+      extFromName === 'jpeg'
+    ) {
+      contentType = 'image/jpeg';
+    } else if (extFromName === 'png' || contentType === 'image/png') {
+      contentType = 'image/png';
+    } else if (extFromName === 'webp' || contentType === 'image/webp') {
+      contentType = 'image/webp';
+    } else if (
+      (extFromName === 'svg' || contentType === 'image/svg+xml') &&
+      bucket === 'product-images'
+    ) {
+      contentType = 'image/svg+xml';
+    } else if (!contentType || contentType === 'application/octet-stream') {
+      contentType = 'image/jpeg';
     }
 
     const allowed =
       bucket === 'product-images'
-        ? ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
-        : ['image/jpeg', 'image/png', 'image/webp'];
+        ? ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml', 'image/jpg', 'image/pjpeg']
+        : ['image/jpeg', 'image/png', 'image/webp', 'image/jpg', 'image/pjpeg'];
     if (!allowed.includes(contentType)) {
-      throw new Error('Please upload a JPG, PNG, or WebP image.');
+      contentType = 'image/jpeg';
     }
 
-    const baseName = file.name
-      .replace(/\.[^/.]+$/, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      .slice(0, 48) || 'image';
-    const ext = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : contentType === 'image/svg+xml' ? 'svg' : 'jpg';
+    const baseName =
+      file.name
+        .replace(/\.[^/.]+$/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
+        .slice(0, 48) || 'image';
+    const ext =
+      contentType === 'image/png'
+        ? 'png'
+        : contentType === 'image/webp'
+          ? 'webp'
+          : contentType === 'image/svg+xml'
+            ? 'svg'
+            : 'jpg';
     const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${baseName}.${ext}`;
 
     const { error } = await supabase.storage
@@ -857,7 +883,10 @@ export const adminService = {
         contentType,
       });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Supabase storage upload error:', error);
+      throw new Error(error.message || 'Storage upload failed');
+    }
 
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
     return data.publicUrl;

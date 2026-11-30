@@ -242,8 +242,8 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
     priceAdjustment?: number;
   }> = Array.isArray(specs.colors)
     ? specs.colors
-        .filter((c: any) => c && typeof c.name === 'string' && c.name.trim())
-        .map((c: any) => {
+        .filter((c: any) => c && typeof c === 'object')
+        .map((c: any, idx: number) => {
           const explicitImages: string[] = [];
           if (typeof c.image === 'string' && c.image.trim()) {
             explicitImages.push(c.image.trim());
@@ -254,8 +254,9 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
             }
           }
           const uniqueColorImages = Array.from(new Set(explicitImages));
+          const rawName = typeof c.name === 'string' ? c.name.trim() : '';
           return {
-            name: c.name.trim(),
+            name: rawName || `Color ${idx + 1}`,
             hex: typeof c.hex === 'string' && c.hex.trim() ? c.hex.trim() : '#D2A138',
             image: uniqueColorImages[0],
             images: uniqueColorImages.length > 0 ? uniqueColorImages : undefined,
@@ -288,10 +289,12 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
       .map((m) => String(m.url).trim());
   };
 
-  let colors: ProductColorVariant[] =
-    activeVariants.length > 0 && activeVariants.some((v) => v.color_name)
-      ? activeVariants.map((v) => {
-          const name = String(v.color_name || v.variant_name || 'Standard').trim();
+  const variantColorNames = new Set<string>();
+  const variantColors: ProductColorVariant[] =
+    activeVariants.length > 0 && activeVariants.some((v) => v.color_name || v.variant_name)
+      ? activeVariants.map((v, idx) => {
+          const name = String(v.color_name || v.variant_name || `Color ${idx + 1}`).trim();
+          variantColorNames.add(name.toLowerCase());
           const specMatch = specColorByName.get(name.toLowerCase());
           const variantMediaUrls = sortedMedia
             .filter((m) => m.variant_id && m.variant_id === v.id)
@@ -327,26 +330,38 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
                 : specMatch?.priceAdjustment,
           };
         })
-      : specColors.length > 0
-      ? specColors.map((c) => {
-          const altMatchedUrls =
-            !c.images || c.images.length === 0 ? findMediaMatchingColorName(c.name) : [];
-          const combinedImages = Array.from(
-            new Set([...(c.images || []), ...(c.image ? [c.image] : []), ...altMatchedUrls])
-          );
-          return {
-            ...c,
-            image: combinedImages[0],
-            images: combinedImages.length > 0 ? combinedImages : undefined,
-          };
-        })
-      : [{ name: row.color_description || 'Classic', hex: '#D2A138' }];
+      : [];
 
-  // Deduplicate colors by lowercase name while keeping richer metadata
+  const remainingSpecColors: ProductColorVariant[] = specColors
+    .filter((c) => !variantColorNames.has(c.name.trim().toLowerCase()))
+    .map((c, sIdx) => {
+      const idx = variantColors.length + sIdx;
+      const altMatchedUrls =
+        !c.images || c.images.length === 0 ? findMediaMatchingColorName(c.name) : [];
+      const combinedImages = Array.from(
+        new Set([...(c.images || []), ...(c.image ? [c.image] : []), ...altMatchedUrls])
+      );
+      return {
+        ...c,
+        image:
+          combinedImages[0] ||
+          (sortedMedia[idx]?.url ? String(sortedMedia[idx].url).trim() : undefined),
+        images: combinedImages.length > 0 ? combinedImages : undefined,
+      };
+    });
+
+  let colors: ProductColorVariant[] = [...variantColors, ...remainingSpecColors];
+
+  if (colors.length === 0) {
+    colors = [{ name: row.color_description || 'Classic', hex: '#D2A138' }];
+  }
+
+  // Deduplicate colors while keeping richer metadata
   const seenColorNames = new Set<string>();
-  colors = colors.filter((c) => {
-    const key = c.name.trim().toLowerCase();
-    if (!key || seenColorNames.has(key)) return false;
+  colors = colors.filter((c, idx) => {
+    const raw = (c.name || '').trim().toLowerCase();
+    const key = raw || `color-${idx + 1}-${c.hex || ''}`;
+    if (seenColorNames.has(key)) return false;
     seenColorNames.add(key);
     return true;
   });

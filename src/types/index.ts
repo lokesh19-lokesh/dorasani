@@ -65,7 +65,18 @@ export function getColorImage(
 ): string {
   if (!product) return '';
   const variant = getColorVariant(product, selectedColor);
-  return variant?.image || variant?.images?.[0] || product.primaryImage;
+  if (variant?.image || variant?.images?.[0]) {
+    return variant.image || variant.images![0];
+  }
+  if (variant && Array.isArray(product.colors) && Array.isArray(product.images)) {
+    const idx = product.colors.findIndex(
+      (c) => c.name.trim().toLowerCase() === variant.name.trim().toLowerCase()
+    );
+    if (idx >= 0 && product.images[idx]) {
+      return product.images[idx];
+    }
+  }
+  return product.primaryImage;
 }
 
 export const LOW_STOCK_THRESHOLD = 3;
