@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { SlidersHorizontal, ChevronDown, X, ChevronRight, ChevronLeft, Sparkles } from 'lucide-react';
+import { SlidersHorizontal, ChevronDown, X, ChevronRight, ChevronLeft, Sparkles, Ruler } from 'lucide-react';
 import type {
   Category,
   FilterGroupConfig,
@@ -11,6 +11,10 @@ import type {
 import { getProductTypeLabel } from '../../types';
 import { useStore } from '../../context/StoreContext';
 import { ProductCard } from '../product/ProductCard';
+import {
+  KidsSizeChartFloatingButton,
+  KidsSizeChartModal,
+} from '../product/KidsSizeChartModal';
 import { SubpageHero } from '../common/SubpageHero';
 import { SeoHead } from '../common/SeoHead';
 import { OptimizedPicture } from '../common/OptimizedPicture';
@@ -194,6 +198,8 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState<boolean>(false);
+  const [kidsSizeChartOpen, setKidsSizeChartOpen] = useState<boolean>(false);
+  const isKidsWearCollection = (categorySlug || '').toLowerCase().includes('kid');
 
   // Canonical key used by admin per-collection overrides
   const collectionKey = isNew
@@ -658,19 +664,29 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
       {/* 2. Main Content: Sidebar Filters + Products Grid */}
       <div className="max-w-7xl mx-auto px-4 sm:px-8">
         {/* Mobile Filter & Sort Bar */}
-        <div className="lg:hidden flex items-center justify-between pb-4 border-b border-[#D8C7B5] mb-6 gap-2">
-          {isFiltersSidebarVisible && resolvedGroups.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setIsMobileFilterOpen(true)}
-              className="flex items-center gap-2 text-xs font-semibold text-[#1A3B2B] bg-[#F5EFE6] px-3.5 py-2 rounded-md border border-[#BCD8AA]"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#285A3C]" />
-              <span>{sidebarTitle} {activeFilterCount > 0 && `(${activeFilterCount})`}</span>
-            </button>
-          ) : (
-            <span />
-          )}
+        <div className="lg:hidden flex flex-wrap items-center justify-between pb-4 border-b border-[#D8C7B5] mb-6 gap-2">
+          <div className="flex items-center gap-1.5">
+            {isFiltersSidebarVisible && resolvedGroups.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(true)}
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#1A3B2B] bg-[#F5EFE6] px-3 py-2 rounded-md border border-[#BCD8AA]"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#285A3C]" />
+                <span>{sidebarTitle} {activeFilterCount > 0 && `(${activeFilterCount})`}</span>
+              </button>
+            )}
+            {isKidsWearCollection && (
+              <button
+                type="button"
+                onClick={() => setKidsSizeChartOpen(true)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#285A3C] bg-[#FAF5EE] hover:bg-[#D0E9C0]/50 px-2.5 py-2 rounded-md border border-[#285A3C]/40 cursor-pointer"
+              >
+                <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Size Chart</span>
+              </button>
+            )}
+          </div>
 
           <span className="text-xs text-[#4F6355]">
             {loading ? 'Loading...' : `${sortedProducts.length} Products`}
@@ -845,28 +861,41 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
                 )}
               </div>
 
-              {filtersConfig.showSortDropdown && (
-                <div className="flex items-center gap-2 text-xs">
-                  <label htmlFor="desktop-sort-select" className="text-[#4F6355]">
-                    Sort by:
-                  </label>
-                  <select
-                    id="desktop-sort-select"
-                    value={sortBy}
-                    onChange={(e) => {
-                      setSortBy(e.target.value as SortOption);
-                      setCurrentPage(1);
-                    }}
-                    className="bg-white border border-[#BCD8AA] rounded px-3 py-1.5 text-xs text-[#1A3B2B] font-medium focus:outline-none focus:border-[#285A3C]"
+              <div className="flex items-center gap-3">
+                {isKidsWearCollection && (
+                  <button
+                    type="button"
+                    onClick={() => setKidsSizeChartOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#285A3C]/40 bg-[#FAF5EE] hover:bg-[#D0E9C0]/50 text-xs font-bold text-[#285A3C] transition-colors cursor-pointer"
                   >
-                    <option value="featured">Featured</option>
-                    <option value="popular">Most Popular</option>
-                    <option value="price-low-high">Price: Low to High</option>
-                    <option value="price-high-low">Price: High to Low</option>
-                    <option value="newest">Newest First</option>
-                  </select>
-                </div>
-              )}
+                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Kids Size Chart</span>
+                  </button>
+                )}
+
+                {filtersConfig.showSortDropdown && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <label htmlFor="desktop-sort-select" className="text-[#4F6355]">
+                      Sort by:
+                    </label>
+                    <select
+                      id="desktop-sort-select"
+                      value={sortBy}
+                      onChange={(e) => {
+                        setSortBy(e.target.value as SortOption);
+                        setCurrentPage(1);
+                      }}
+                      className="bg-white border border-[#BCD8AA] rounded px-3 py-1.5 text-xs text-[#1A3B2B] font-medium focus:outline-none focus:border-[#285A3C]"
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="popular">Most Popular</option>
+                      <option value="price-low-high">Price: Low to High</option>
+                      <option value="price-high-low">Price: High to Low</option>
+                      <option value="newest">Newest First</option>
+                    </select>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Products Grid */}
@@ -1043,6 +1072,17 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {isKidsWearCollection && (
+        <>
+          <KidsSizeChartFloatingButton onClick={() => setKidsSizeChartOpen(true)} />
+          <KidsSizeChartModal
+            open={kidsSizeChartOpen}
+            onClose={() => setKidsSizeChartOpen(false)}
+            defaultStyle="full_frock"
+          />
+        </>
       )}
     </div>
   );

@@ -14,12 +14,22 @@ import {
   MapPin,
   AlertCircle,
   Loader2,
+  Ruler,
 } from 'lucide-react';
 import { WishlistIcon } from '../components/common/WishlistIcon';
 import { OptimizedPicture } from '../components/common/OptimizedPicture';
 import { SeoHead } from '../components/common/SeoHead';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
+import {
+  KidsSizeChartFloatingButton,
+  KidsSizeChartModal,
+} from '../components/product/KidsSizeChartModal';
+import {
+  KIDS_SIZE_CHARTS,
+  findKidsSizeChartRow,
+  inferKidsSizeChartStyle,
+} from '../data/kidsSizeChart';
 import { productService } from '../services/productService';
 import { delhiveryService } from '../services/delhiveryService';
 import { buildProductPageGraph } from '../utils/seo';
@@ -66,6 +76,7 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedImage, setSelectedImage] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('Standard');
   const [selectedSize, setSelectedSize] = useState<string>('Free Size');
+  const [kidsSizeChartOpen, setKidsSizeChartOpen] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<'desc' | 'details' | 'care' | 'shipping' | 'reviews'>('details');
   const [pincode, setPincode] = useState('');
@@ -94,6 +105,7 @@ export const ProductDetailPage: React.FC = () => {
     setRelatedProducts([]);
     setReviews([]);
     setQuantity(1);
+    setKidsSizeChartOpen(false);
 
     if (!slug) {
       setLoading(false);
@@ -261,6 +273,11 @@ export const ProductDetailPage: React.FC = () => {
     ? product.sizeVariants?.find(
         (s) => s.size.trim().toLowerCase() === selectedSize.trim().toLowerCase()
       )
+    : undefined;
+  const kidsChartStyle = inferKidsSizeChartStyle(product);
+  const activeKidsChartSpec = KIDS_SIZE_CHARTS[kidsChartStyle];
+  const activeKidsChartRow = isKidsWear
+    ? findKidsSizeChartRow(kidsChartStyle, selectedSize)
     : undefined;
   const sizeBasePrice =
     isKidsWear && activeSizeVariant?.price !== undefined && activeSizeVariant.price > 0
@@ -761,73 +778,110 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Interactive Size Selector & Dynamic Size Pricing */}
             {product.sizes &&
-              product.sizes.length > 0 &&
-              (product.sizes.length > 1 ||
-                product.sizes[0] !== 'Free Size' ||
-                (product.sizeVariants && product.sizeVariants.length > 0)) && (
-                <div className="space-y-2.5 pt-3 border-t border-[#F0E6D8]">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 font-semibold text-[#1A3B2B]">
-                      <span>Select Size:</span>
-                      <span className="text-[#285A3C] font-bold bg-[#FAF5EE] px-2 py-0.5 rounded border border-[#D8C7B5]">
-                        {selectedSize}
+            product.sizes.length > 0 &&
+            (product.sizes.length > 1 ||
+              product.sizes[0] !== 'Free Size' ||
+              (product.sizeVariants && product.sizeVariants.length > 0)) ? (
+              <div className="space-y-2.5 pt-3 border-t border-[#F0E6D8]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#1A3B2B]">
+                    <span>Select Size:</span>
+                    <span className="text-[#285A3C] font-bold bg-[#FAF5EE] px-2 py-0.5 rounded border border-[#D8C7B5]">
+                      {selectedSize}
+                    </span>
+                    {isKidsWear && activeSizeVariant?.price !== undefined && (
+                      <span className="text-[#7A1230] font-bold">
+                        • ₹{activeSizeVariant.price.toLocaleString('en-IN')}
                       </span>
-                      {isKidsWear && activeSizeVariant?.price !== undefined && (
-                        <span className="text-[#7A1230] font-bold">
-                          • ₹{activeSizeVariant.price.toLocaleString('en-IN')}
-                        </span>
-                      )}
-                    </div>
-                    {isKidsWear ? (
-                      <span className="text-[11px] text-[#4F6355] font-semibold flex items-center gap-1">
-                        <span>👶 Age-wise fitting</span>
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-[#8E9B92]">Select fit</span>
                     )}
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {product.sizes.map((s) => {
-                      const isSelected = selectedSize.trim().toLowerCase() === s.trim().toLowerCase();
-                      const sizeOpt = isKidsWear
-                        ? product.sizeVariants?.find(
-                            (v) => v.size.trim().toLowerCase() === s.trim().toLowerCase()
-                          )
-                        : undefined;
-                      const isSizeOut = sizeOpt?.stock !== undefined && sizeOpt.stock <= 0;
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => handleSelectSize(s)}
-                          disabled={isSizeOut}
-                          aria-pressed={isSelected}
-                          className={`group px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all text-left flex flex-col justify-center min-w-[72px] cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#285A3C] text-white border-[#285A3C] shadow-sm scale-102 ring-2 ring-[#285A3C]/20'
-                              : isSizeOut
-                              ? 'bg-[#F5F5F0] text-[#A0A0A0] border-[#E5E5E0] cursor-not-allowed line-through'
-                              : 'bg-white text-[#1A3B2B] border-[#D8C7B5] hover:border-[#285A3C] hover:bg-[#FAF5EE]'
-                          }`}
-                          aria-label={`Select size ${s}${isKidsWear && sizeOpt?.price ? ` at ₹${sizeOpt.price}` : ''}`}
-                        >
-                          <span className="font-bold leading-tight">{s}</span>
-                          {isKidsWear && sizeOpt?.price !== undefined && (
-                            <span
-                              className={`text-[10px] font-semibold mt-0.5 leading-tight ${
-                                isSelected ? 'text-[#EDE2D4]' : 'text-[#7A1230]'
-                              }`}
-                            >
-                              ₹{sizeOpt.price.toLocaleString('en-IN')}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {isKidsWear ? (
+                    <button
+                      type="button"
+                      onClick={() => setKidsSizeChartOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#285A3C]/40 bg-[#FAF5EE] hover:bg-[#D0E9C0]/50 text-[#285A3C] text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Size Chart</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-[#8E9B92]">Select fit</span>
+                  )}
                 </div>
-              )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {product.sizes.map((s) => {
+                    const isSelected = selectedSize.trim().toLowerCase() === s.trim().toLowerCase();
+                    const sizeOpt = isKidsWear
+                      ? product.sizeVariants?.find(
+                          (v) => v.size.trim().toLowerCase() === s.trim().toLowerCase()
+                        )
+                      : undefined;
+                    const isSizeOut = sizeOpt?.stock !== undefined && sizeOpt.stock <= 0;
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => handleSelectSize(s)}
+                        disabled={isSizeOut}
+                        aria-pressed={isSelected}
+                        className={`group px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all text-left flex flex-col justify-center min-w-[72px] cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#285A3C] text-white border-[#285A3C] shadow-sm scale-102 ring-2 ring-[#285A3C]/20'
+                            : isSizeOut
+                            ? 'bg-[#F5F5F0] text-[#A0A0A0] border-[#E5E5E0] cursor-not-allowed line-through'
+                            : 'bg-white text-[#1A3B2B] border-[#D8C7B5] hover:border-[#285A3C] hover:bg-[#FAF5EE]'
+                        }`}
+                        aria-label={`Select size ${s}${isKidsWear && sizeOpt?.price ? ` at ₹${sizeOpt.price}` : ''}`}
+                      >
+                        <span className="font-bold leading-tight">{s}</span>
+                        {isKidsWear && sizeOpt?.price !== undefined && (
+                          <span
+                            className={`text-[10px] font-semibold mt-0.5 leading-tight ${
+                              isSelected ? 'text-[#EDE2D4]' : 'text-[#7A1230]'
+                            }`}
+                          >
+                            ₹{sizeOpt.price.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {isKidsWear && activeKidsChartRow && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E8DCCF] bg-[#FAF5EE]/80 px-3 py-2 text-[11px] text-[#1A3B2B]">
+                    <span>
+                      <strong className="text-[#285A3C]">{activeKidsChartSpec.shortLabel}:</strong>{' '}
+                      {activeKidsChartSpec.type === 'frock'
+                        ? `Length ${activeKidsChartRow.length}" • Chest ${activeKidsChartRow.chest}"`
+                        : `Top ${activeKidsChartRow.topLength}" • Chest ${activeKidsChartRow.chest}" • Skirt ${activeKidsChartRow.skirtLength}"`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setKidsSizeChartOpen(true)}
+                      className="text-[#285A3C] font-bold hover:underline cursor-pointer shrink-0"
+                    >
+                      View full chart →
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : isKidsWear ? (
+              <div className="pt-3 border-t border-[#F0E6D8] flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#1A3B2B]">
+                  Kids Fit Guide ({activeKidsChartSpec.shortLabel})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setKidsSizeChartOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#285A3C]/40 bg-[#FAF5EE] hover:bg-[#D0E9C0]/50 text-[#285A3C] text-[11px] font-bold transition-colors cursor-pointer"
+                >
+                  <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Size Chart</span>
+                </button>
+              </div>
+            ) : null}
 
             {/* Quantity Selector & Real Stock Status */}
             <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -1483,6 +1537,19 @@ export const ProductDetailPage: React.FC = () => {
             ))}
           </div>
         </div>
+      )}
+      {isKidsWear && (
+        <>
+          <KidsSizeChartFloatingButton onClick={() => setKidsSizeChartOpen(true)} />
+          <KidsSizeChartModal
+            open={kidsSizeChartOpen}
+            onClose={() => setKidsSizeChartOpen(false)}
+            defaultStyle={kidsChartStyle}
+            selectedSize={selectedSize}
+            availableSizes={product.sizes || []}
+            onSelectSize={handleSelectSize}
+          />
+        </>
       )}
     </div>
   );

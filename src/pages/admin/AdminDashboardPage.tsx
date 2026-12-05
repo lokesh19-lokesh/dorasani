@@ -48,7 +48,16 @@ import {
   Loader2,
   Box,
   XCircle,
+  Ruler,
 } from 'lucide-react';
+import {
+  KIDS_STANDARD_AGE_SIZES,
+  KIDS_SIZE_CHARTS,
+  KIDS_SIZE_CHART_ORDER,
+  inferKidsSizeChartStyle,
+  isValidKidsSizeChartStyle,
+} from '../../data/kidsSizeChart';
+import { KidsSizeChartModal } from '../../components/product/KidsSizeChartModal';
 import {
   adminService,
   type AdminProductInput,
@@ -173,18 +182,18 @@ const getAdminCancellationMeta = (ord: any) => {
   const courierCancel = extractShipmentCancellationInfo(getShipmentsFromOrder(ord));
   const isStrictlyAdminCancelled = Boolean(
     ord?.cancelled_by ||
-      adminRefundNote ||
-      adminNoteMatch
+    adminRefundNote ||
+    adminNoteMatch
   );
   const isCancelledByCourier = courierCancel.isCancelledInCourier;
   const isCancelledByAdmin = Boolean(
     statusLower === 'cancelled' ||
-      ord?.cancelled_by ||
-      ord?.cancelled_at ||
-      adminRefundNote ||
-      adminNoteMatch ||
-      hasCancelledHistory ||
-      isCancelledByCourier
+    ord?.cancelled_by ||
+    ord?.cancelled_at ||
+    adminRefundNote ||
+    adminNoteMatch ||
+    hasCancelledHistory ||
+    isCancelledByCourier
   );
   const cancelBadgeLabel = isStrictlyAdminCancelled
     ? 'Cancelled by Admin'
@@ -601,6 +610,7 @@ interface ProductFormState {
   is_festive: boolean;
   specificationsSubCategory: string;
   specificationsTagsText: string;
+  kidsSizeChartStyle: string;
   colors: ProductColorDraft[];
   sizes: ProductSizeDraft[];
   imagesText: string;
@@ -630,6 +640,7 @@ const DEFAULT_PRODUCT_FORM: ProductFormState = {
   is_festive: false,
   specificationsSubCategory: '',
   specificationsTagsText: '',
+  kidsSizeChartStyle: '',
   colors: [],
   sizes: [],
   imagesText: '/assets/products/kanjivaram_silk_saree.jpg',
@@ -968,6 +979,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [uploadProgressText, setUploadProgressText] = useState<string>('');
   const [activeColorPickerIndex, setActiveColorPickerIndex] = useState<number | null>(null);
+  const [kidsSizeChartOpen, setKidsSizeChartOpen] = useState(false);
   const productImagesInputRef = useRef<HTMLInputElement>(null);
 
   // Coupon Add/Edit & Delete Modal State
@@ -1128,16 +1140,16 @@ export const AdminDashboardPage: React.FC = () => {
         const delhiveryDefaultDimensions: DelhiveryPackageDimensions =
           rawDims && typeof rawDims === 'object' && !Array.isArray(rawDims)
             ? {
-                length:
-                  Math.max(1, Math.round(Number((rawDims as any).length) || 0)) ||
-                  DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.length,
-                breadth:
-                  Math.max(1, Math.round(Number((rawDims as any).breadth) || 0)) ||
-                  DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.breadth,
-                height:
-                  Math.max(1, Math.round(Number((rawDims as any).height) || 0)) ||
-                  DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.height,
-              }
+              length:
+                Math.max(1, Math.round(Number((rawDims as any).length) || 0)) ||
+                DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.length,
+              breadth:
+                Math.max(1, Math.round(Number((rawDims as any).breadth) || 0)) ||
+                DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.breadth,
+              height:
+                Math.max(1, Math.round(Number((rawDims as any).height) || 0)) ||
+                DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.height,
+            }
             : { ...DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions };
 
         const delhiveryOriginPincode =
@@ -1483,51 +1495,51 @@ export const AdminDashboardPage: React.FC = () => {
     const variantDrafts: ProductColorDraft[] = (
       activeVariants.length > 0 && activeVariants.some((v: any) => v.color_name || v.variant_name)
         ? activeVariants.map((v: any, idx: number) => {
-            const rawName = String(v.color_name || v.variant_name || '').trim();
-            const matchedMediaUrls = sortedMedia
-              .filter((m: any) => m.variant_id && m.variant_id === v.id && m.url)
-              .map((m: any) => String(m.url).trim());
-            const specMatch = specColorsMap.get(rawName.toLowerCase());
-            const hex = v.color_hex || specMatch?.hex || '#D2A138';
-            const name = rawName || (specMatch ? rawName : getSuggestedColorName(hex, idx));
-            if (name) seenNames.add(name.toLowerCase());
-            const combinedImgs = normalizeColorImages([
-              ...matchedMediaUrls,
-              ...(specMatch?.images || []),
-            ]);
-            return {
-              id: v.id ? String(v.id) : undefined,
-              name: name || getSuggestedColorName(hex, idx),
-              hex,
-              image: combinedImgs[0] || '',
-              images: combinedImgs,
-            };
-          })
+          const rawName = String(v.color_name || v.variant_name || '').trim();
+          const matchedMediaUrls = sortedMedia
+            .filter((m: any) => m.variant_id && m.variant_id === v.id && m.url)
+            .map((m: any) => String(m.url).trim());
+          const specMatch = specColorsMap.get(rawName.toLowerCase());
+          const hex = v.color_hex || specMatch?.hex || '#D2A138';
+          const name = rawName || (specMatch ? rawName : getSuggestedColorName(hex, idx));
+          if (name) seenNames.add(name.toLowerCase());
+          const combinedImgs = normalizeColorImages([
+            ...matchedMediaUrls,
+            ...(specMatch?.images || []),
+          ]);
+          return {
+            id: v.id ? String(v.id) : undefined,
+            name: name || getSuggestedColorName(hex, idx),
+            hex,
+            image: combinedImgs[0] || '',
+            images: combinedImgs,
+          };
+        })
         : []
     );
 
     const specDrafts: ProductColorDraft[] = Array.isArray(existingSpecs.colors)
       ? existingSpecs.colors
-          .map((sc: any, idx: number) => {
-            const hex = typeof sc?.hex === 'string' && sc.hex.trim() ? sc.hex.trim() : '#D2A138';
-            const name =
-              typeof sc?.name === 'string' && sc.name.trim()
-                ? sc.name.trim()
-                : getSuggestedColorName(hex, variantDrafts.length + idx);
-            const scImgs = normalizeColorImages(sc?.images, sc?.image);
-            return {
-              name,
-              hex,
-              image: scImgs[0] || '',
-              images: scImgs,
-            };
-          })
-          .filter((draft: ProductColorDraft) => {
-            const key = draft.name.trim().toLowerCase();
-            if (!key || seenNames.has(key)) return false;
-            seenNames.add(key);
-            return true;
-          })
+        .map((sc: any, idx: number) => {
+          const hex = typeof sc?.hex === 'string' && sc.hex.trim() ? sc.hex.trim() : '#D2A138';
+          const name =
+            typeof sc?.name === 'string' && sc.name.trim()
+              ? sc.name.trim()
+              : getSuggestedColorName(hex, variantDrafts.length + idx);
+          const scImgs = normalizeColorImages(sc?.images, sc?.image);
+          return {
+            name,
+            hex,
+            image: scImgs[0] || '',
+            images: scImgs,
+          };
+        })
+        .filter((draft: ProductColorDraft) => {
+          const key = draft.name.trim().toLowerCase();
+          if (!key || seenNames.has(key)) return false;
+          seenNames.add(key);
+          return true;
+        })
       : [];
 
     const initialColors: ProductColorDraft[] = [...variantDrafts, ...specDrafts];
@@ -1546,8 +1558,8 @@ export const AdminDashboardPage: React.FC = () => {
       ? existingSpecs.sizeVariants
       : Array.isArray(existingSpecs.sizes) &&
         existingSpecs.sizes.some((s: any) => typeof s === 'object' && s && (s.size || s.price))
-      ? existingSpecs.sizes
-      : [];
+        ? existingSpecs.sizes
+        : [];
 
     let initialSizes: ProductSizeDraft[] = [];
     if (rawSizesList.length > 0) {
@@ -1618,6 +1630,11 @@ export const AdminDashboardPage: React.FC = () => {
       specificationsTagsText: Array.isArray(existingSpecs.tags)
         ? existingSpecs.tags.join(', ')
         : '',
+      kidsSizeChartStyle:
+        typeof existingSpecs.kidsSizeChartStyle === 'string' &&
+          isValidKidsSizeChartStyle(existingSpecs.kidsSizeChartStyle)
+          ? existingSpecs.kidsSizeChartStyle
+          : '',
       colors: resolvedColors,
       sizes: initialSizes,
       imagesText:
@@ -1716,28 +1733,28 @@ export const AdminDashboardPage: React.FC = () => {
 
     const cleanSizes = isKidsWearItem
       ? productForm.sizes
-          .filter((s) => s && typeof s.size === 'string' && s.size.trim())
-          .map((s) => {
-            const sPrice = Number(s.price);
-            const sMrp = Number(s.mrp);
-            const finalPrice = Number.isFinite(sPrice) && sPrice > 0 ? sPrice : price;
-            const finalMrp =
-              Number.isFinite(sMrp) && sMrp >= finalPrice
-                ? sMrp
-                : mrp > finalPrice
+        .filter((s) => s && typeof s.size === 'string' && s.size.trim())
+        .map((s) => {
+          const sPrice = Number(s.price);
+          const sMrp = Number(s.mrp);
+          const finalPrice = Number.isFinite(sPrice) && sPrice > 0 ? sPrice : price;
+          const finalMrp =
+            Number.isFinite(sMrp) && sMrp >= finalPrice
+              ? sMrp
+              : mrp > finalPrice
                 ? mrp
                 : finalPrice;
-            return {
-              size: s.size.trim(),
-              price: finalPrice,
-              mrp: finalMrp,
-              stock:
-                s.stock !== undefined && s.stock !== null && Number.isFinite(Number(s.stock))
-                  ? Math.max(0, Math.round(Number(s.stock)))
-                  : undefined,
-              sku: s.sku?.trim() || undefined,
-            };
-          })
+          return {
+            size: s.size.trim(),
+            price: finalPrice,
+            mrp: finalMrp,
+            stock:
+              s.stock !== undefined && s.stock !== null && Number.isFinite(Number(s.stock))
+                ? Math.max(0, Math.round(Number(s.stock)))
+                : undefined,
+            sku: s.sku?.trim() || undefined,
+          };
+        })
       : [];
 
     if (isKidsWearItem && cleanSizes.length > 0) {
@@ -1748,6 +1765,12 @@ export const AdminDashboardPage: React.FC = () => {
       if (!Array.isArray(nextSpecs.sizes) || nextSpecs.sizes.length === 0) {
         nextSpecs.sizes = ['Free Size'];
       }
+    }
+
+    if (isKidsWearItem && isValidKidsSizeChartStyle(productForm.kidsSizeChartStyle)) {
+      nextSpecs.kidsSizeChartStyle = productForm.kidsSizeChartStyle;
+    } else {
+      delete nextSpecs.kidsSizeChartStyle;
     }
 
     const effectivePrice =
@@ -2222,9 +2245,9 @@ export const AdminDashboardPage: React.FC = () => {
   const openDelhiveryManifestModal = (order: any) => {
     const itemsCount = Array.isArray(order?.order_items)
       ? order.order_items.reduce(
-          (sum: number, item: any) => sum + Math.max(1, Number(item?.quantity) || 1),
-          0
-        )
+        (sum: number, item: any) => sum + Math.max(1, Number(item?.quantity) || 1),
+        0
+      )
       : 1;
     const baseWeight =
       Number(settingsForm.delhiveryDefaultWeightGrams) ||
@@ -2254,7 +2277,7 @@ export const AdminDashboardPage: React.FC = () => {
     if (!delhiveryManifestTarget) return;
     const addr =
       typeof delhiveryManifestTarget.shipping_address === 'object' &&
-      delhiveryManifestTarget.shipping_address !== null
+        delhiveryManifestTarget.shipping_address !== null
         ? delhiveryManifestTarget.shipping_address
         : null;
     const destPin = String(addr?.pincode || '').replace(/\D/g, '').slice(0, 6);
@@ -2410,8 +2433,7 @@ export const AdminDashboardPage: React.FC = () => {
       });
 
       showToast(
-        `Pickup scheduled for ${res.pickupDate} (${res.pickupTime})${
-          res.pickupId ? ` • ID ${res.pickupId}` : ''
+        `Pickup scheduled for ${res.pickupDate} (${res.pickupTime})${res.pickupId ? ` • ID ${res.pickupId}` : ''
         }`
       );
       setPickupModalOpen(false);
@@ -3310,21 +3332,21 @@ export const AdminDashboardPage: React.FC = () => {
         1,
         Math.round(
           Number(settingsForm.delhiveryDefaultDimensions?.length) ||
-            DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.length
+          DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.length
         )
       ),
       breadth: Math.max(
         1,
         Math.round(
           Number(settingsForm.delhiveryDefaultDimensions?.breadth) ||
-            DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.breadth
+          DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.breadth
         )
       ),
       height: Math.max(
         1,
         Math.round(
           Number(settingsForm.delhiveryDefaultDimensions?.height) ||
-            DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.height
+          DEFAULT_SITE_SETTINGS.delhiveryDefaultDimensions.height
         )
       ),
     };
@@ -3564,8 +3586,8 @@ export const AdminDashboardPage: React.FC = () => {
     const paymentsList: any[] = Array.isArray(o.payments)
       ? o.payments
       : o.payments
-      ? [o.payments]
-      : [];
+        ? [o.payments]
+        : [];
     const shipmentsList = getShipmentsFromOrder(o);
     const matchesSearch =
       !q ||
@@ -3587,12 +3609,12 @@ export const AdminDashboardPage: React.FC = () => {
       orderStatusFilter === 'all' ||
       (orderStatusFilter === 'in_progress'
         ? ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery'].includes(
-            effectiveStatus
-          )
+          effectiveStatus
+        )
         : orderStatusFilter === 'returned_refunded'
-        ? ['returned', 'refunded'].includes(effectiveStatus) ||
+          ? ['returned', 'refunded'].includes(effectiveStatus) ||
           (cancelMeta.hasAnyRefund && effectiveStatus !== 'cancelled')
-        : effectiveStatus === orderStatusFilter);
+          : effectiveStatus === orderStatusFilter);
     return matchesSearch && matchesStatus;
   });
 
@@ -3757,12 +3779,12 @@ export const AdminDashboardPage: React.FC = () => {
     (Boolean(exploreConfigForm.categoryOverrides[configScopeSlug]) ||
       Boolean(
         filtersConfigForm.categoryOverrides[configScopeSlug] &&
-          (filtersConfigForm.categoryOverrides[configScopeSlug].enabled !== undefined ||
-            filtersConfigForm.categoryOverrides[configScopeSlug].sidebarTitle ||
-            (filtersConfigForm.categoryOverrides[configScopeSlug].disabledGroupIds?.length ?? 0) > 0 ||
-            Object.keys(
-              filtersConfigForm.categoryOverrides[configScopeSlug].groupOverrides || {}
-            ).length > 0)
+        (filtersConfigForm.categoryOverrides[configScopeSlug].enabled !== undefined ||
+          filtersConfigForm.categoryOverrides[configScopeSlug].sidebarTitle ||
+          (filtersConfigForm.categoryOverrides[configScopeSlug].disabledGroupIds?.length ?? 0) > 0 ||
+          Object.keys(
+            filtersConfigForm.categoryOverrides[configScopeSlug].groupOverrides || {}
+          ).length > 0)
       ));
 
   const sortedFilterGroups = [...filtersConfigForm.groups].sort(
@@ -3927,33 +3949,33 @@ export const AdminDashboardPage: React.FC = () => {
           ]
             .filter((tab) => canAccessTab(effectiveRole, tab.id))
             .map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as AdminTab)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${isActive
-                  ? 'bg-[#285A3C] text-white shadow-xs'
-                  : 'text-[#4F6355] hover:bg-[#D0E9C0]/30 hover:text-[#1A3B2B]'
-                  }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-                {tab.badge && tab.badge > 0 ? (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${isActive
-                      ? 'bg-white text-[#285A3C]'
-                      : 'bg-amber-100 text-amber-800'
-                      }`}
-                  >
-                    {tab.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as AdminTab)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${isActive
+                    ? 'bg-[#285A3C] text-white shadow-xs'
+                    : 'text-[#4F6355] hover:bg-[#D0E9C0]/30 hover:text-[#1A3B2B]'
+                    }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{tab.label}</span>
+                  {tab.badge && tab.badge > 0 ? (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${isActive
+                        ? 'bg-white text-[#285A3C]'
+                        : 'bg-amber-100 text-amber-800'
+                        }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
         </div>
       </nav>
 
@@ -4003,15 +4025,15 @@ export const AdminDashboardPage: React.FC = () => {
                     <p className="text-[11px] text-[#647268]">
                       {metrics.outOfStockProducts > 0 || metrics.lowStockProducts > 0
                         ? [
-                            metrics.outOfStockProducts > 0
-                              ? `${metrics.outOfStockProducts} out of stock`
-                              : null,
-                            metrics.lowStockProducts > 0
-                              ? `${metrics.lowStockProducts} low stock (< ${LOW_STOCK_THRESHOLD})`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' • ')
+                          metrics.outOfStockProducts > 0
+                            ? `${metrics.outOfStockProducts} out of stock`
+                            : null,
+                          metrics.lowStockProducts > 0
+                            ? `${metrics.lowStockProducts} low stock (< ${LOW_STOCK_THRESHOLD})`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')
                         : `All items healthy (${LOW_STOCK_THRESHOLD}+ units)`}
                     </p>
                   </div>
@@ -4237,13 +4259,12 @@ export const AdminDashboardPage: React.FC = () => {
                                 </td>
                                 <td className="p-2.5">
                                   <span
-                                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase ${
-                                      effStatus === 'delivered'
+                                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase ${effStatus === 'delivered'
                                         ? 'bg-emerald-100 text-emerald-800'
                                         : cancelMeta.isCancelledByAdmin
                                           ? 'bg-rose-100 text-rose-800'
                                           : 'bg-amber-100 text-amber-800'
-                                    }`}
+                                      }`}
                                   >
                                     {cancelMeta.isCancelledByAdmin
                                       ? cancelMeta.cancelBadgeLabel
@@ -4449,45 +4470,45 @@ export const AdminDashboardPage: React.FC = () => {
                                     ))}
                                   </select>
                                 </td>
-                              <td className="p-3 text-right">
-                                <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
-                                  <Link
-                                    to={`/products/${p.slug}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="p-1.5 rounded-md hover:bg-[#D0E9C0]/40 text-[#285A3C]"
-                                    aria-label={`View ${p.title} on store`}
-                                  >
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                  </Link>
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleAdjustStock(p.id, 5, 'restock')}
-                                    className="px-2 py-1 rounded bg-[#D0E9C0] text-[10px] font-semibold text-[#1A3B2B] hover:bg-[#BCD8AA]"
-                                    title="Add 5 units of stock"
-                                  >
-                                    +5 Stock
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditProductModal(p)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-[#D8C7B5] text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#FAF5EE]"
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                    <span>Edit</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeleteProductTarget(p)}
-                                    className="p-1.5 rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                    title="Delete product"
-                                    aria-label={`Delete ${p.title}`}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
+                                <td className="p-3 text-right">
+                                  <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                                    <Link
+                                      to={`/products/${p.slug}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="p-1.5 rounded-md hover:bg-[#D0E9C0]/40 text-[#285A3C]"
+                                      aria-label={`View ${p.title} on store`}
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleAdjustStock(p.id, 5, 'restock')}
+                                      className="px-2 py-1 rounded bg-[#D0E9C0] text-[10px] font-semibold text-[#1A3B2B] hover:bg-[#BCD8AA]"
+                                      title="Add 5 units of stock"
+                                    >
+                                      +5 Stock
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditProductModal(p)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-[#D8C7B5] text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#FAF5EE]"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                      <span>Edit</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDeleteProductTarget(p)}
+                                      className="p-1.5 rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                      title="Delete product"
+                                      aria-label={`Delete ${p.title}`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
                             );
                           })}
                         </tbody>
@@ -4525,9 +4546,8 @@ export const AdminDashboardPage: React.FC = () => {
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#BCD8AA] bg-[#F3F8F1] text-xs font-semibold text-[#1A3B2B] hover:bg-[#D0E9C0]/60 disabled:opacity-60 shadow-2xs"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 text-[#285A3C] ${
-                          syncingAllDelhivery ? 'animate-spin' : ''
-                        }`}
+                        className={`w-3.5 h-3.5 text-[#285A3C] ${syncingAllDelhivery ? 'animate-spin' : ''
+                          }`}
                       />
                       <span>
                         {syncingAllDelhivery ? 'Syncing Scans...' : 'Sync Delhivery Scans'}
@@ -4545,31 +4565,31 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    {[
-                      { id: 'all', label: 'all' },
-                      { id: 'in_progress', label: 'in progress' },
-                      { id: 'pending', label: 'pending' },
-                      { id: 'confirmed', label: 'confirmed' },
-                      { id: 'processing', label: 'processing' },
-                      { id: 'packed', label: 'packed' },
-                      { id: 'shipped', label: 'shipped' },
-                      { id: 'out_for_delivery', label: 'out for delivery' },
-                      { id: 'delivered', label: 'delivered' },
-                      { id: 'cancelled', label: 'cancelled' },
-                      { id: 'returned_refunded', label: 'returned / refunded' },
-                    ].map((status) => (
-                      <button
-                        key={status.id}
-                        type="button"
-                        onClick={() => setOrderStatusFilter(status.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${orderStatusFilter === status.id
-                          ? 'bg-[#285A3C] text-white'
-                          : 'bg-white border border-[#D8C7B5] text-[#4F6355] hover:bg-[#FAF5EE]'
-                          }`}
-                      >
-                        {status.label}
-                      </button>
-                    ))}
+                  {[
+                    { id: 'all', label: 'all' },
+                    { id: 'in_progress', label: 'in progress' },
+                    { id: 'pending', label: 'pending' },
+                    { id: 'confirmed', label: 'confirmed' },
+                    { id: 'processing', label: 'processing' },
+                    { id: 'packed', label: 'packed' },
+                    { id: 'shipped', label: 'shipped' },
+                    { id: 'out_for_delivery', label: 'out for delivery' },
+                    { id: 'delivered', label: 'delivered' },
+                    { id: 'cancelled', label: 'cancelled' },
+                    { id: 'returned_refunded', label: 'returned / refunded' },
+                  ].map((status) => (
+                    <button
+                      key={status.id}
+                      type="button"
+                      onClick={() => setOrderStatusFilter(status.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${orderStatusFilter === status.id
+                        ? 'bg-[#285A3C] text-white'
+                        : 'bg-white border border-[#D8C7B5] text-[#4F6355] hover:bg-[#FAF5EE]'
+                        }`}
+                    >
+                      {status.label}
+                    </button>
+                  ))}
                 </div>
 
                 {/* Orders Table */}
@@ -4631,8 +4651,8 @@ export const AdminDashboardPage: React.FC = () => {
                             const paymentsList: any[] = Array.isArray(o.payments)
                               ? o.payments
                               : o.payments
-                              ? [o.payments]
-                              : [];
+                                ? [o.payments]
+                                : [];
                             const primaryPayment =
                               paymentsList.find(
                                 (p) => p?.status === 'paid' || p?.status === 'refunded'
@@ -4644,13 +4664,13 @@ export const AdminDashboardPage: React.FC = () => {
                             const activeCourier = activeShip?.courier_partner || o.courier_name;
                             const isDelhiveryOrder =
                               Boolean(activeShip) &&
-                              (!activeShip.courier_partner ||
-                                /delhivery/i.test(String(activeShip.courier_partner)))
+                                (!activeShip.courier_partner ||
+                                  /delhivery/i.test(String(activeShip.courier_partner)))
                                 ? true
                                 : Boolean(
-                                    activeWaybill &&
-                                      /delhivery/i.test(String(activeCourier || ''))
-                                  );
+                                  activeWaybill &&
+                                  /delhivery/i.test(String(activeCourier || ''))
+                                );
                             const cancelMeta = getAdminCancellationMeta(o);
                             const {
                               latestRefund,
@@ -4714,18 +4734,17 @@ export const AdminDashboardPage: React.FC = () => {
                                         {o.payment_method}
                                       </span>
                                       <span
-                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                          effectivePaymentStatus === 'paid'
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${effectivePaymentStatus === 'paid'
                                             ? 'bg-emerald-100 text-emerald-800'
                                             : effectivePaymentStatus === 'failed'
-                                            ? 'bg-rose-100 text-rose-800'
-                                            : effectivePaymentStatus === 'refunded' ||
-                                              effectivePaymentStatus === 'partially_refunded'
-                                            ? 'bg-stone-100 text-stone-700'
-                                            : effectivePaymentStatus === 'authorized'
-                                            ? 'bg-sky-100 text-sky-800'
-                                            : 'bg-amber-100 text-amber-800'
-                                        }`}
+                                              ? 'bg-rose-100 text-rose-800'
+                                              : effectivePaymentStatus === 'refunded' ||
+                                                effectivePaymentStatus === 'partially_refunded'
+                                                ? 'bg-stone-100 text-stone-700'
+                                                : effectivePaymentStatus === 'authorized'
+                                                  ? 'bg-sky-100 text-sky-800'
+                                                  : 'bg-amber-100 text-amber-800'
+                                          }`}
                                       >
                                         {effectivePaymentStatus.replace(/_/g, ' ')}
                                       </span>
@@ -4748,46 +4767,45 @@ export const AdminDashboardPage: React.FC = () => {
                                     )}
                                   </div>
                                 </td>
-                              <td className="p-3">
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase ${
-                                    effectiveOrderStatus === 'delivered'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : isCancelledByAdmin || effectiveOrderStatus === 'refunded'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  {isCancelledByAdmin && <XCircle className="w-3 h-3 shrink-0" />}
-                                  <span>
-                                    {isCancelledByAdmin
-                                      ? cancelMeta.cancelBadgeLabel
-                                      : effectiveOrderStatus.replace(/_/g, ' ')}
-                                  </span>
-                                </span>
-                              </td>
-                              <td className="p-3 text-right">
-                                <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
-                                  <select
-                                    aria-label={`Order status for ${o.order_number}`}
-                                    value={effectiveOrderStatus}
-                                    disabled={isCancelledByAdmin}
-                                    title={
-                                      isCancelledByAdmin
-                                        ? 'Item was cancelled by Admin'
-                                        : 'Update order status'
-                                    }
-                                    onChange={(e) =>
-                                      void handleUpdateOrderStatus(o.id, e.target.value)
-                                    }
-                                    className="text-[11px] font-semibold border border-[#BCD8AA] bg-[#D0E9C0]/40 rounded-lg px-2 py-1 text-[#1A3B2B] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                                <td className="p-3">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase ${effectiveOrderStatus === 'delivered'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : isCancelledByAdmin || effectiveOrderStatus === 'refunded'
+                                          ? 'bg-rose-100 text-rose-800'
+                                          : 'bg-amber-100 text-amber-800'
+                                      }`}
                                   >
-                                    {ORDER_STATUSES.map((st) => (
-                                      <option key={st.value} value={st.value}>
-                                        {st.value === 'cancelled' ? 'Cancelled by Admin' : st.label}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    {isCancelledByAdmin && <XCircle className="w-3 h-3 shrink-0" />}
+                                    <span>
+                                      {isCancelledByAdmin
+                                        ? cancelMeta.cancelBadgeLabel
+                                        : effectiveOrderStatus.replace(/_/g, ' ')}
+                                    </span>
+                                  </span>
+                                </td>
+                                <td className="p-3 text-right">
+                                  <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                                    <select
+                                      aria-label={`Order status for ${o.order_number}`}
+                                      value={effectiveOrderStatus}
+                                      disabled={isCancelledByAdmin}
+                                      title={
+                                        isCancelledByAdmin
+                                          ? 'Item was cancelled by Admin'
+                                          : 'Update order status'
+                                      }
+                                      onChange={(e) =>
+                                        void handleUpdateOrderStatus(o.id, e.target.value)
+                                      }
+                                      className="text-[11px] font-semibold border border-[#BCD8AA] bg-[#D0E9C0]/40 rounded-lg px-2 py-1 text-[#1A3B2B] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                      {ORDER_STATUSES.map((st) => (
+                                        <option key={st.value} value={st.value}>
+                                          {st.value === 'cancelled' ? 'Cancelled by Admin' : st.label}
+                                        </option>
+                                      ))}
+                                    </select>
                                     {canShipDelhivery && (
                                       <button
                                         type="button"
@@ -4823,9 +4841,8 @@ export const AdminDashboardPage: React.FC = () => {
                                           title={`Sync live Delhivery scans for AWB ${activeWaybill}`}
                                         >
                                           <RefreshCw
-                                            className={`w-3 h-3 text-[#285A3C] ${
-                                              syncingOrderId === o.id ? 'animate-spin' : ''
-                                            }`}
+                                            className={`w-3 h-3 text-[#285A3C] ${syncingOrderId === o.id ? 'animate-spin' : ''
+                                              }`}
                                           />
                                           <span>Sync</span>
                                         </button>
@@ -5170,11 +5187,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setCategoriesSubTab('items')}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                        categoriesSubTab === 'items'
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${categoriesSubTab === 'items'
                           ? 'bg-[#285A3C] text-white'
                           : 'text-[#4F6355] hover:bg-[#FAF5EE]'
-                      }`}
+                        }`}
                     >
                       <Layers className="w-3.5 h-3.5" />
                       <span>Categories & Explore Items ({categories.length})</span>
@@ -5183,11 +5199,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setCategoriesSubTab('builder')}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                        categoriesSubTab === 'builder'
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${categoriesSubTab === 'builder'
                           ? 'bg-[#285A3C] text-white'
                           : 'text-[#4F6355] hover:bg-[#FAF5EE]'
-                      }`}
+                        }`}
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>Explore Bar & Filters Builder</span>
@@ -5245,11 +5260,10 @@ export const AdminDashboardPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setCategoryParentFilter('all')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                          categoryParentFilter === 'all'
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${categoryParentFilter === 'all'
                             ? 'bg-[#285A3C] text-white'
                             : 'bg-[#FAF5EE] border border-[#D8C7B5] text-[#4F6355] hover:border-[#285A3C]'
-                        }`}
+                          }`}
                       >
                         All Categories ({categories.length})
                       </button>
@@ -5257,11 +5271,10 @@ export const AdminDashboardPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setCategoryParentFilter('top')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                          categoryParentFilter === 'top'
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${categoryParentFilter === 'top'
                             ? 'bg-[#285A3C] text-white'
                             : 'bg-[#FAF5EE] border border-[#D8C7B5] text-[#4F6355] hover:border-[#285A3C]'
-                        }`}
+                          }`}
                       >
                         Top-Level Collections ({topLevelCategories.length})
                       </button>
@@ -5273,11 +5286,10 @@ export const AdminDashboardPage: React.FC = () => {
                             key={p.id}
                             type="button"
                             onClick={() => setCategoryParentFilter(p.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                              categoryParentFilter === p.id
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${categoryParentFilter === p.id
                                 ? 'bg-[#285A3C] text-white'
                                 : 'bg-[#FAF5EE] border border-[#D8C7B5] text-[#4F6355] hover:border-[#285A3C]'
-                            }`}
+                              }`}
                           >
                             {p.name} Explore ({childCount})
                           </button>
@@ -5349,9 +5361,8 @@ export const AdminDashboardPage: React.FC = () => {
                                         {c.name}
                                       </h3>
                                       <span
-                                        className={`inline-block text-[10px] font-semibold ${
-                                          parentCat ? 'text-[#285A3C]' : 'text-[#736455]'
-                                        }`}
+                                        className={`inline-block text-[10px] font-semibold ${parentCat ? 'text-[#285A3C]' : 'text-[#736455]'
+                                          }`}
                                       >
                                         {parentCat
                                           ? `Explore item in ${parentCat.name}`
@@ -5364,11 +5375,10 @@ export const AdminDashboardPage: React.FC = () => {
                                     type="button"
                                     onClick={() => void handleToggleCategoryActive(c)}
                                     title="Click to toggle storefront visibility"
-                                    className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 transition-colors ${
-                                      c.is_active
+                                    className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 transition-colors ${c.is_active
                                         ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
                                         : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
-                                    }`}
+                                      }`}
                                   >
                                     {c.is_active ? (
                                       <>
@@ -5952,11 +5962,10 @@ export const AdminDashboardPage: React.FC = () => {
                               return (
                                 <div
                                   key={group.id}
-                                  className={`p-4 rounded-xl border space-y-3 transition-colors ${
-                                    group.enabled
+                                  className={`p-4 rounded-xl border space-y-3 transition-colors ${group.enabled
                                       ? 'border-[#BCD8AA] bg-[#FAF5EE]'
                                       : 'border-[#E8DCCF] bg-[#FAF5EE]/50 opacity-85'
-                                  }`}
+                                    }`}
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div className="flex flex-wrap items-center gap-3">
@@ -7365,718 +7374,716 @@ export const AdminDashboardPage: React.FC = () => {
 
                 {/* 1. Storefront & Shipping Settings */}
                 {roleConfig.canManageSettings && (
-                <div className="bg-white rounded-2xl border border-[#D8C7B5] p-6 shadow-xs space-y-5">
-                  <div className="flex items-start gap-3">
-                    <Settings className="w-5 h-5 text-[#285A3C] shrink-0 mt-0.5" />
-                    <div>
-                      <h2
-                        id="cfg-storefront-settings-heading"
-                        className="font-golden text-lg font-bold text-[#1A3B2B]"
-                      >
-                        Storefront Contact, Social & Shipping Rules
-                      </h2>
-                      <p className="text-xs text-[#647268]">
-                        Changes saved here update the Announcement Bar, Footer, Contact Page, Cart, Checkout, and server shipping validation immediately
-                      </p>
-                    </div>
-                  </div>
-
-                  <form
-                    onSubmit={handleSaveSiteSettings}
-                    aria-labelledby="cfg-storefront-settings-heading"
-                    className="dorasani-form space-y-5 text-xs"
-                  >
-                    {settingsFormError && (
-                      <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
-                        {settingsFormError}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-store-name" className="font-semibold text-[#1A3B2B] block">
-                          Store Display Name *
-                        </label>
-                        <input
-                          id="cfg-store-name"
-                          name="storeName"
-                          type="text"
-                          required
-                          value={settingsForm.storeName}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, storeName: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-support-email" className="font-semibold text-[#1A3B2B] block">
-                          Support Email *
-                        </label>
-                        <input
-                          id="cfg-support-email"
-                          name="supportEmail"
-                          type="email"
-                          required
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          value={settingsForm.supportEmail}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, supportEmail: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-concierge-email" className="font-semibold text-[#1A3B2B] block">
-                          Concierge / Bridal Email *
-                        </label>
-                        <input
-                          id="cfg-concierge-email"
-                          name="conciergeEmail"
-                          type="email"
-                          required
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          value={settingsForm.conciergeEmail}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, conciergeEmail: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-support-phone" className="font-semibold text-[#1A3B2B] block">
-                          Support Phone (optional)
-                        </label>
-                        <input
-                          id="cfg-support-phone"
-                          name="supportPhone"
-                          type="tel"
-                          autoCorrect="off"
-                          value={settingsForm.supportPhone}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, supportPhone: e.target.value })
-                          }
-                          placeholder="Leave blank to hide public phone line"
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-address" className="font-semibold text-[#1A3B2B] block">
-                          Studio Street Address
-                        </label>
-                        <input
-                          id="cfg-address"
-                          name="storeAddress"
-                          type="text"
-                          value={settingsForm.storeAddress}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, storeAddress: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-city-state" className="font-semibold text-[#1A3B2B] block">
-                          Studio City / State / PIN
-                        </label>
-                        <input
-                          id="cfg-city-state"
-                          name="storeCityStatePin"
-                          type="text"
-                          value={settingsForm.storeCityStatePin}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, storeCityStatePin: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-hours" className="font-semibold text-[#1A3B2B] block">
-                          Studio Hours
-                        </label>
-                        <input
-                          id="cfg-hours"
-                          name="studioHours"
-                          type="text"
-                          value={settingsForm.studioHours}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, studioHours: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-threshold" className="font-semibold text-[#1A3B2B] block">
-                          Free Shipping Threshold (₹) *
-                        </label>
-                        <input
-                          id="cfg-threshold"
-                          name="freeShippingThreshold"
-                          type="number"
-                          required
-                          min={0}
-                          value={settingsForm.freeShippingThreshold}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              freeShippingThreshold: Number(e.target.value),
-                            })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-standard-fee" className="font-semibold text-[#1A3B2B] block">
-                          Standard Shipping Fee Below Threshold (₹) *
-                        </label>
-                        <input
-                          id="cfg-standard-fee"
-                          name="standardShippingFee"
-                          type="number"
-                          required
-                          min={0}
-                          value={settingsForm.standardShippingFee}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              standardShippingFee: Number(e.target.value),
-                            })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-express-fee" className="font-semibold text-[#1A3B2B] block">
-                          Express Shipping Fee (₹) *
-                        </label>
-                        <input
-                          id="cfg-express-fee"
-                          name="expressShippingFee"
-                          type="number"
-                          required
-                          min={0}
-                          value={settingsForm.expressShippingFee}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              expressShippingFee: Number(e.target.value),
-                            })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-ig" className="font-semibold text-[#1A3B2B] block">
-                          Instagram URL
-                        </label>
-                        <input
-                          id="cfg-ig"
-                          name="instagramUrl"
-                          type="url"
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          value={settingsForm.instagramUrl}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, instagramUrl: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-fb" className="font-semibold text-[#1A3B2B] block">
-                          Facebook URL
-                        </label>
-                        <input
-                          id="cfg-fb"
-                          name="facebookUrl"
-                          type="url"
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          value={settingsForm.facebookUrl}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, facebookUrl: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-yt" className="font-semibold text-[#1A3B2B] block">
-                          YouTube URL
-                        </label>
-                        <input
-                          id="cfg-yt"
-                          name="youtubeUrl"
-                          type="url"
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          value={settingsForm.youtubeUrl}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, youtubeUrl: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label htmlFor="cfg-google" className="font-semibold text-[#1A3B2B] block">
-                          Google Business / Share URL
-                        </label>
-                        <input
-                          id="cfg-google"
-                          name="googleUrl"
-                          type="url"
-                          autoCorrect="off"
-                          autoCapitalize="off"
-                          spellCheck={false}
-                          value={settingsForm.googleUrl}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, googleUrl: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="space-y-1 sm:col-span-2">
-                        <label htmlFor="cfg-copyright" className="font-semibold text-[#1A3B2B] block">
-                          Footer Copyright Line
-                        </label>
-                        <input
-                          id="cfg-copyright"
-                          name="footerCopyright"
-                          type="text"
-                          value={settingsForm.footerCopyright}
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, footerCopyright: e.target.value })
-                          }
-                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2 p-3.5 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE] min-h-[48px] flex items-start gap-3">
-                        <input
-                          id="cfg-cod-enabled"
-                          name="codEnabled"
-                          type="checkbox"
-                          checked={Boolean(settingsForm.codEnabled)}
-                          aria-describedby="cfg-cod-enabled-hint"
-                          onChange={(e) =>
-                            setSettingsForm({ ...settingsForm, codEnabled: e.target.checked })
-                          }
-                          className="mt-0.5 w-4 h-4 accent-[#285A3C] rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#285A3C]"
-                        />
-                        <div className="space-y-0.5 flex-1">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <label
-                              htmlFor="cfg-cod-enabled"
-                              className="font-semibold text-[#1A3B2B] cursor-pointer"
-                            >
-                              Allow Cash on Delivery (COD) at Checkout
-                            </label>
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                settingsForm.codEnabled
-                                  ? 'bg-[#EAF3ED] text-[#1A3B2B] border-[#C6DEC9]'
-                                  : 'bg-[#FFF5F5] text-[#8B1A2B] border-[#F0D5D8]'
-                              }`}
-                            >
-                              {settingsForm.codEnabled
-                                ? 'Enabled at Checkout'
-                                : 'Unavailable (Razorpay Online Only)'}
-                            </span>
-                          </div>
-                          <p id="cfg-cod-enabled-hint" className="text-[11px] text-[#4F6355]">
-                            When unchecked, Cash on Delivery is shown as unavailable at checkout and blocked on the server; only Razorpay online payments (UPI, Cards, Net Banking, Wallets) are accepted.
-                          </p>
-                        </div>
+                  <div className="bg-white rounded-2xl border border-[#D8C7B5] p-6 shadow-xs space-y-5">
+                    <div className="flex items-start gap-3">
+                      <Settings className="w-5 h-5 text-[#285A3C] shrink-0 mt-0.5" />
+                      <div>
+                        <h2
+                          id="cfg-storefront-settings-heading"
+                          className="font-golden text-lg font-bold text-[#1A3B2B]"
+                        >
+                          Storefront Contact, Social & Shipping Rules
+                        </h2>
+                        <p className="text-xs text-[#647268]">
+                          Changes saved here update the Announcement Bar, Footer, Contact Page, Cart, Checkout, and server shipping validation immediately
+                        </p>
                       </div>
                     </div>
 
-                    {/* Delhivery One Shipping & Tracking Configuration */}
-                    <div className="p-4 sm:p-5 rounded-2xl border border-[#BCD8AA] bg-[#F3F8F1]/65 space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <Truck className="w-4 h-4 text-[#285A3C] shrink-0 mt-0.5" />
-                          <div>
-                            <h3 className="font-golden text-base font-bold text-[#1A3B2B]">
-                              Delhivery One Shipping &amp; Live Tracking
-                            </h3>
-                            <p className="text-[11px] text-[#4F6355]">
-                              Controls live PIN serviceability checks, AWB creation, packing slips, pickup scheduling, and tracking sync. API tokens remain strictly in Supabase Edge Secrets.
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={testingDelhiveryConn}
-                          onClick={() => void handleTestDelhiveryConnection()}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#BCD8AA] bg-white text-xs font-semibold text-[#1A3B2B] hover:bg-[#FAF5EE] disabled:opacity-60"
-                        >
-                          {testingDelhiveryConn ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#285A3C]" />
-                          ) : (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#285A3C]" />
-                          )}
-                          <span>
-                            {testingDelhiveryConn ? 'Testing...' : 'Test Delhivery Connection'}
-                          </span>
-                        </button>
-                      </div>
-
-                      {delhiveryConnResult && (
-                        <div
-                          role="status"
-                          className={`p-3 rounded-xl border text-[11px] font-medium ${
-                            delhiveryConnResult.ok
-                              ? 'bg-[#EAF3ED] border-[#BCD8AA] text-[#1A3B2B]'
-                              : 'bg-rose-50 border-rose-200 text-rose-800'
-                          }`}
-                        >
-                          {delhiveryConnResult.message}
+                    <form
+                      onSubmit={handleSaveSiteSettings}
+                      aria-labelledby="cfg-storefront-settings-heading"
+                      className="dorasani-form space-y-5 text-xs"
+                    >
+                      {settingsFormError && (
+                        <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
+                          {settingsFormError}
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <label className="p-3 rounded-xl border border-[#D8C7B5] bg-white min-h-[48px] flex items-start gap-3 cursor-pointer">
-                          <input
-                            id="cfg-delhivery-enabled"
-                            name="delhiveryEnabled"
-                            type="checkbox"
-                            checked={Boolean(settingsForm.delhiveryEnabled)}
-                            onChange={(e) =>
-                              setSettingsForm({
-                                ...settingsForm,
-                                delhiveryEnabled: e.target.checked,
-                              })
-                            }
-                            className="mt-0.5 w-4 h-4 accent-[#285A3C] rounded cursor-pointer"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="font-semibold text-[#1A3B2B] block">
-                              Enable Delhivery One Integration
-                            </span>
-                            <span className="text-[11px] text-[#4F6355] block">
-                              Activates live Delhivery PIN serviceability checks on Product &amp; Checkout pages plus AWB tracking.
-                            </span>
-                          </div>
-                        </label>
-
-                        <label className="p-3 rounded-xl border border-[#D8C7B5] bg-white min-h-[48px] flex items-start gap-3 cursor-pointer">
-                          <input
-                            id="cfg-delhivery-auto-manifest"
-                            name="delhiveryAutoManifest"
-                            type="checkbox"
-                            checked={Boolean(settingsForm.delhiveryAutoManifest)}
-                            onChange={(e) =>
-                              setSettingsForm({
-                                ...settingsForm,
-                                delhiveryAutoManifest: e.target.checked,
-                              })
-                            }
-                            className="mt-0.5 w-4 h-4 accent-[#285A3C] rounded cursor-pointer"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="font-semibold text-[#1A3B2B] block">
-                              Auto-Manifest Paid / Confirmed Orders
-                            </span>
-                            <span className="text-[11px] text-[#4F6355] block">
-                              Automatically generates a Delhivery AWB immediately after Razorpay capture or COD checkout.
-                            </span>
-                          </div>
-                        </label>
-                      </div>
-
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div className="space-y-1">
-                          <label
-                            htmlFor="cfg-delhivery-pickup-location"
-                            className="font-semibold text-[#1A3B2B] block"
-                          >
-                            Pickup Warehouse Name *
+                          <label htmlFor="cfg-store-name" className="font-semibold text-[#1A3B2B] block">
+                            Store Display Name *
                           </label>
                           <input
-                            id="cfg-delhivery-pickup-location"
-                            name="delhiveryPickupLocation"
+                            id="cfg-store-name"
+                            name="storeName"
                             type="text"
                             required
-                            aria-describedby="cfg-delhivery-pickup-hint"
-                            value={settingsForm.delhiveryPickupLocation}
+                            value={settingsForm.storeName}
                             onChange={(e) =>
-                              setSettingsForm({
-                                ...settingsForm,
-                                delhiveryPickupLocation: e.target.value,
-                              })
+                              setSettingsForm({ ...settingsForm, storeName: e.target.value })
                             }
-                            placeholder="DORASANI SAREES B2C"
                             className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
                           />
-                          <span
-                            id="cfg-delhivery-pickup-hint"
-                            className="text-[10px] text-[#647268] block"
-                          >
-                            Must match your registered warehouse name in Delhivery One (case-sensitive).
-                          </span>
                         </div>
 
                         <div className="space-y-1">
-                          <label
-                            htmlFor="cfg-delhivery-origin-pin"
-                            className="font-semibold text-[#1A3B2B] block"
-                          >
-                            Origin Warehouse PIN *
+                          <label htmlFor="cfg-support-email" className="font-semibold text-[#1A3B2B] block">
+                            Support Email *
                           </label>
                           <input
-                            id="cfg-delhivery-origin-pin"
-                            name="delhiveryOriginPincode"
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="postal-code"
-                            pattern="\d{6}"
-                            maxLength={6}
+                            id="cfg-support-email"
+                            name="supportEmail"
+                            type="email"
                             required
-                            aria-describedby="cfg-delhivery-origin-hint"
-                            value={settingsForm.delhiveryOriginPincode}
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={settingsForm.supportEmail}
                             onChange={(e) =>
-                              setSettingsForm({
-                                ...settingsForm,
-                                delhiveryOriginPincode: e.target.value.replace(/\D/g, '').slice(0, 6),
-                              })
+                              setSettingsForm({ ...settingsForm, supportEmail: e.target.value })
                             }
-                            placeholder="500067"
-                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
                           />
-                          <span
-                            id="cfg-delhivery-origin-hint"
-                            className="text-[10px] text-[#647268] block"
-                          >
-                            6-digit warehouse dispatch PIN used for TAT &amp; freight calculation.
-                          </span>
                         </div>
 
                         <div className="space-y-1">
-                          <label
-                            htmlFor="cfg-delhivery-weight"
-                            className="font-semibold text-[#1A3B2B] block"
-                          >
-                            Default Parcel Weight (grams) *
+                          <label htmlFor="cfg-concierge-email" className="font-semibold text-[#1A3B2B] block">
+                            Concierge / Bridal Email *
                           </label>
                           <input
-                            id="cfg-delhivery-weight"
-                            name="delhiveryDefaultWeightGrams"
+                            id="cfg-concierge-email"
+                            name="conciergeEmail"
+                            type="email"
+                            required
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={settingsForm.conciergeEmail}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, conciergeEmail: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-support-phone" className="font-semibold text-[#1A3B2B] block">
+                            Support Phone (optional)
+                          </label>
+                          <input
+                            id="cfg-support-phone"
+                            name="supportPhone"
+                            type="tel"
+                            autoCorrect="off"
+                            value={settingsForm.supportPhone}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, supportPhone: e.target.value })
+                            }
+                            placeholder="Leave blank to hide public phone line"
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-address" className="font-semibold text-[#1A3B2B] block">
+                            Studio Street Address
+                          </label>
+                          <input
+                            id="cfg-address"
+                            name="storeAddress"
+                            type="text"
+                            value={settingsForm.storeAddress}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, storeAddress: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-city-state" className="font-semibold text-[#1A3B2B] block">
+                            Studio City / State / PIN
+                          </label>
+                          <input
+                            id="cfg-city-state"
+                            name="storeCityStatePin"
+                            type="text"
+                            value={settingsForm.storeCityStatePin}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, storeCityStatePin: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-hours" className="font-semibold text-[#1A3B2B] block">
+                            Studio Hours
+                          </label>
+                          <input
+                            id="cfg-hours"
+                            name="studioHours"
+                            type="text"
+                            value={settingsForm.studioHours}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, studioHours: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-threshold" className="font-semibold text-[#1A3B2B] block">
+                            Free Shipping Threshold (₹) *
+                          </label>
+                          <input
+                            id="cfg-threshold"
+                            name="freeShippingThreshold"
                             type="number"
                             required
-                            min={50}
-                            step={50}
-                            value={settingsForm.delhiveryDefaultWeightGrams}
+                            min={0}
+                            value={settingsForm.freeShippingThreshold}
                             onChange={(e) =>
                               setSettingsForm({
                                 ...settingsForm,
-                                delhiveryDefaultWeightGrams: Number(e.target.value),
+                                freeShippingThreshold: Number(e.target.value),
                               })
                             }
                             className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
                           />
                         </div>
 
-                        <fieldset className="sm:col-span-2 space-y-1.5">
-                          <legend className="font-semibold text-[#1A3B2B]">
-                            Default Package Dimensions (cm)
-                          </legend>
-                          <div className="grid grid-cols-3 gap-2">
-                            <div>
-                              <label
-                                htmlFor="cfg-delhivery-len"
-                                className="text-[10px] text-[#647268] block mb-0.5"
-                              >
-                                Length (cm)
-                              </label>
-                              <input
-                                id="cfg-delhivery-len"
-                                name="delhiveryLengthCm"
-                                type="number"
-                                min={1}
-                                value={settingsForm.delhiveryDefaultDimensions?.length ?? 34}
-                                onChange={(e) =>
-                                  setSettingsForm({
-                                    ...settingsForm,
-                                    delhiveryDefaultDimensions: {
-                                      ...settingsForm.delhiveryDefaultDimensions,
-                                      length: Number(e.target.value),
-                                    },
-                                  })
-                                }
-                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                              />
-                            </div>
-                            <div>
-                              <label
-                                htmlFor="cfg-delhivery-wid"
-                                className="text-[10px] text-[#647268] block mb-0.5"
-                              >
-                                Breadth (cm)
-                              </label>
-                              <input
-                                id="cfg-delhivery-wid"
-                                name="delhiveryBreadthCm"
-                                type="number"
-                                min={1}
-                                value={settingsForm.delhiveryDefaultDimensions?.breadth ?? 26}
-                                onChange={(e) =>
-                                  setSettingsForm({
-                                    ...settingsForm,
-                                    delhiveryDefaultDimensions: {
-                                      ...settingsForm.delhiveryDefaultDimensions,
-                                      breadth: Number(e.target.value),
-                                    },
-                                  })
-                                }
-                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                              />
-                            </div>
-                            <div>
-                              <label
-                                htmlFor="cfg-delhivery-hgt"
-                                className="text-[10px] text-[#647268] block mb-0.5"
-                              >
-                                Height (cm)
-                              </label>
-                              <input
-                                id="cfg-delhivery-hgt"
-                                name="delhiveryHeightCm"
-                                type="number"
-                                min={1}
-                                value={settingsForm.delhiveryDefaultDimensions?.height ?? 6}
-                                onChange={(e) =>
-                                  setSettingsForm({
-                                    ...settingsForm,
-                                    delhiveryDefaultDimensions: {
-                                      ...settingsForm.delhiveryDefaultDimensions,
-                                      height: Number(e.target.value),
-                                    },
-                                  })
-                                }
-                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                              />
-                            </div>
-                          </div>
-                        </fieldset>
-
                         <div className="space-y-1">
-                          <label
-                            htmlFor="cfg-delhivery-gst"
-                            className="font-semibold text-[#1A3B2B] block"
-                          >
-                            Seller GSTIN (optional)
+                          <label htmlFor="cfg-standard-fee" className="font-semibold text-[#1A3B2B] block">
+                            Standard Shipping Fee Below Threshold (₹) *
                           </label>
                           <input
-                            id="cfg-delhivery-gst"
-                            name="delhiverySellerGst"
-                            type="text"
-                            autoCorrect="off"
-                            autoCapitalize="characters"
-                            spellCheck={false}
-                            value={settingsForm.delhiverySellerGst}
+                            id="cfg-standard-fee"
+                            name="standardShippingFee"
+                            type="number"
+                            required
+                            min={0}
+                            value={settingsForm.standardShippingFee}
                             onChange={(e) =>
                               setSettingsForm({
                                 ...settingsForm,
-                                delhiverySellerGst: e.target.value.toUpperCase(),
+                                standardShippingFee: Number(e.target.value),
                               })
                             }
-                            placeholder="e.g. 36ABCDE1234F1Z5"
-                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono uppercase focus:outline-none focus:border-[#285A3C]"
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
                           />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-express-fee" className="font-semibold text-[#1A3B2B] block">
+                            Express Shipping Fee (₹) *
+                          </label>
+                          <input
+                            id="cfg-express-fee"
+                            name="expressShippingFee"
+                            type="number"
+                            required
+                            min={0}
+                            value={settingsForm.expressShippingFee}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                expressShippingFee: Number(e.target.value),
+                              })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-ig" className="font-semibold text-[#1A3B2B] block">
+                            Instagram URL
+                          </label>
+                          <input
+                            id="cfg-ig"
+                            name="instagramUrl"
+                            type="url"
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={settingsForm.instagramUrl}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, instagramUrl: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-fb" className="font-semibold text-[#1A3B2B] block">
+                            Facebook URL
+                          </label>
+                          <input
+                            id="cfg-fb"
+                            name="facebookUrl"
+                            type="url"
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={settingsForm.facebookUrl}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, facebookUrl: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-yt" className="font-semibold text-[#1A3B2B] block">
+                            YouTube URL
+                          </label>
+                          <input
+                            id="cfg-yt"
+                            name="youtubeUrl"
+                            type="url"
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={settingsForm.youtubeUrl}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, youtubeUrl: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="cfg-google" className="font-semibold text-[#1A3B2B] block">
+                            Google Business / Share URL
+                          </label>
+                          <input
+                            id="cfg-google"
+                            name="googleUrl"
+                            type="url"
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            value={settingsForm.googleUrl}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, googleUrl: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-2">
+                          <label htmlFor="cfg-copyright" className="font-semibold text-[#1A3B2B] block">
+                            Footer Copyright Line
+                          </label>
+                          <input
+                            id="cfg-copyright"
+                            name="footerCopyright"
+                            type="text"
+                            value={settingsForm.footerCopyright}
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, footerCopyright: e.target.value })
+                            }
+                            className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 p-3.5 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE] min-h-[48px] flex items-start gap-3">
+                          <input
+                            id="cfg-cod-enabled"
+                            name="codEnabled"
+                            type="checkbox"
+                            checked={Boolean(settingsForm.codEnabled)}
+                            aria-describedby="cfg-cod-enabled-hint"
+                            onChange={(e) =>
+                              setSettingsForm({ ...settingsForm, codEnabled: e.target.checked })
+                            }
+                            className="mt-0.5 w-4 h-4 accent-[#285A3C] rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#285A3C]"
+                          />
+                          <div className="space-y-0.5 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label
+                                htmlFor="cfg-cod-enabled"
+                                className="font-semibold text-[#1A3B2B] cursor-pointer"
+                              >
+                                Allow Cash on Delivery (COD) at Checkout
+                              </label>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${settingsForm.codEnabled
+                                    ? 'bg-[#EAF3ED] text-[#1A3B2B] border-[#C6DEC9]'
+                                    : 'bg-[#FFF5F5] text-[#8B1A2B] border-[#F0D5D8]'
+                                  }`}
+                              >
+                                {settingsForm.codEnabled
+                                  ? 'Enabled at Checkout'
+                                  : 'Unavailable (Razorpay Online Only)'}
+                              </span>
+                            </div>
+                            <p id="cfg-cod-enabled-hint" className="text-[11px] text-[#4F6355]">
+                              When unchecked, Cash on Delivery is shown as unavailable at checkout and blocked on the server; only Razorpay online payments (UPI, Cards, Net Banking, Wallets) are accepted.
+                            </p>
+                          </div>
                         </div>
                       </div>
 
-                      {(() => {
-                        const webhookEndpoint = `${(
-                          import.meta.env.VITE_SUPABASE_URL ||
-                          'https://your-project-ref.supabase.co'
-                        ).replace(/\/$/, '')}/functions/v1/delhivery-webhook`;
-                        return (
-                          <div className="p-3 rounded-xl border border-[#D8C7B5] bg-white flex flex-wrap items-center justify-between gap-2">
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#647268] block">
-                                Delhivery Push Scan Webhook URL
-                              </span>
-                              <code className="block font-mono text-[11px] text-[#1A3B2B] truncate">
-                                {webhookEndpoint}
-                              </code>
+                      {/* Delhivery One Shipping & Tracking Configuration */}
+                      <div className="p-4 sm:p-5 rounded-2xl border border-[#BCD8AA] bg-[#F3F8F1]/65 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5">
+                            <Truck className="w-4 h-4 text-[#285A3C] shrink-0 mt-0.5" />
+                            <div>
+                              <h3 className="font-golden text-base font-bold text-[#1A3B2B]">
+                                Delhivery One Shipping &amp; Live Tracking
+                              </h3>
+                              <p className="text-[11px] text-[#4F6355]">
+                                Controls live PIN serviceability checks, AWB creation, packing slips, pickup scheduling, and tracking sync. API tokens remain strictly in Supabase Edge Secrets.
+                              </p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void navigator.clipboard
-                                  .writeText(webhookEndpoint)
-                                  .then(() => {
-                                    setWebhookUrlCopied(true);
-                                    setTimeout(() => setWebhookUrlCopied(false), 2500);
-                                  })
-                                  .catch(() => showToast('Copy failed — copy URL manually', 'error'));
-                              }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8C7B5] bg-[#FAF5EE] text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#D0E9C0]/40 shrink-0"
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={testingDelhiveryConn}
+                            onClick={() => void handleTestDelhiveryConnection()}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#BCD8AA] bg-white text-xs font-semibold text-[#1A3B2B] hover:bg-[#FAF5EE] disabled:opacity-60"
+                          >
+                            {testingDelhiveryConn ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#285A3C]" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#285A3C]" />
+                            )}
+                            <span>
+                              {testingDelhiveryConn ? 'Testing...' : 'Test Delhivery Connection'}
+                            </span>
+                          </button>
+                        </div>
+
+                        {delhiveryConnResult && (
+                          <div
+                            role="status"
+                            className={`p-3 rounded-xl border text-[11px] font-medium ${delhiveryConnResult.ok
+                                ? 'bg-[#EAF3ED] border-[#BCD8AA] text-[#1A3B2B]'
+                                : 'bg-rose-50 border-rose-200 text-rose-800'
+                              }`}
+                          >
+                            {delhiveryConnResult.message}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <label className="p-3 rounded-xl border border-[#D8C7B5] bg-white min-h-[48px] flex items-start gap-3 cursor-pointer">
+                            <input
+                              id="cfg-delhivery-enabled"
+                              name="delhiveryEnabled"
+                              type="checkbox"
+                              checked={Boolean(settingsForm.delhiveryEnabled)}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  delhiveryEnabled: e.target.checked,
+                                })
+                              }
+                              className="mt-0.5 w-4 h-4 accent-[#285A3C] rounded cursor-pointer"
+                            />
+                            <div className="space-y-0.5">
+                              <span className="font-semibold text-[#1A3B2B] block">
+                                Enable Delhivery One Integration
+                              </span>
+                              <span className="text-[11px] text-[#4F6355] block">
+                                Activates live Delhivery PIN serviceability checks on Product &amp; Checkout pages plus AWB tracking.
+                              </span>
+                            </div>
+                          </label>
+
+                          <label className="p-3 rounded-xl border border-[#D8C7B5] bg-white min-h-[48px] flex items-start gap-3 cursor-pointer">
+                            <input
+                              id="cfg-delhivery-auto-manifest"
+                              name="delhiveryAutoManifest"
+                              type="checkbox"
+                              checked={Boolean(settingsForm.delhiveryAutoManifest)}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  delhiveryAutoManifest: e.target.checked,
+                                })
+                              }
+                              className="mt-0.5 w-4 h-4 accent-[#285A3C] rounded cursor-pointer"
+                            />
+                            <div className="space-y-0.5">
+                              <span className="font-semibold text-[#1A3B2B] block">
+                                Auto-Manifest Paid / Confirmed Orders
+                              </span>
+                              <span className="text-[11px] text-[#4F6355] block">
+                                Automatically generates a Delhivery AWB immediately after Razorpay capture or COD checkout.
+                              </span>
+                            </div>
+                          </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="cfg-delhivery-pickup-location"
+                              className="font-semibold text-[#1A3B2B] block"
                             >
-                              <Copy className="w-3.5 h-3.5 text-[#285A3C]" />
-                              <span>{webhookUrlCopied ? 'Copied!' : 'Copy Webhook URL'}</span>
-                            </button>
-                            <span role="status" className="sr-only">
-                              {webhookUrlCopied ? 'Delhivery webhook URL copied to clipboard' : ''}
+                              Pickup Warehouse Name *
+                            </label>
+                            <input
+                              id="cfg-delhivery-pickup-location"
+                              name="delhiveryPickupLocation"
+                              type="text"
+                              required
+                              aria-describedby="cfg-delhivery-pickup-hint"
+                              value={settingsForm.delhiveryPickupLocation}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  delhiveryPickupLocation: e.target.value,
+                                })
+                              }
+                              placeholder="DORASANI SAREES B2C"
+                              className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                            />
+                            <span
+                              id="cfg-delhivery-pickup-hint"
+                              className="text-[10px] text-[#647268] block"
+                            >
+                              Must match your registered warehouse name in Delhivery One (case-sensitive).
                             </span>
                           </div>
-                        );
-                      })()}
-                    </div>
 
-                    <div className="space-y-1">
-                      <label htmlFor="cfg-announcements" className="font-semibold text-[#1A3B2B] block">
-                        Top Announcement Ticker Items (one per line)
-                      </label>
-                      <span id="cfg-announcements-hint" className="text-[11px] text-[#647268] block mb-1">
-                        Use <code className="font-mono bg-[#FAF5EE] px-1 rounded">{'{threshold}'}</code> to automatically insert your free-shipping amount.
-                      </span>
-                      <textarea
-                        id="cfg-announcements"
-                        name="announcementText"
-                        aria-describedby="cfg-announcements-hint"
-                        rows={4}
-                        value={settingsForm.announcementText}
-                        onChange={(e) =>
-                          setSettingsForm({ ...settingsForm, announcementText: e.target.value })
-                        }
-                        className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
-                      />
-                    </div>
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="cfg-delhivery-origin-pin"
+                              className="font-semibold text-[#1A3B2B] block"
+                            >
+                              Origin Warehouse PIN *
+                            </label>
+                            <input
+                              id="cfg-delhivery-origin-pin"
+                              name="delhiveryOriginPincode"
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="postal-code"
+                              pattern="\d{6}"
+                              maxLength={6}
+                              required
+                              aria-describedby="cfg-delhivery-origin-hint"
+                              value={settingsForm.delhiveryOriginPincode}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  delhiveryOriginPincode: e.target.value.replace(/\D/g, '').slice(0, 6),
+                                })
+                              }
+                              placeholder="500067"
+                              className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono focus:outline-none focus:border-[#285A3C]"
+                            />
+                            <span
+                              id="cfg-delhivery-origin-hint"
+                              className="text-[10px] text-[#647268] block"
+                            >
+                              6-digit warehouse dispatch PIN used for TAT &amp; freight calculation.
+                            </span>
+                          </div>
 
-                    <div className="flex justify-end">
-                      <button
-                        type="submit"
-                        disabled={savingSettings}
-                        className="px-5 py-2.5 rounded-xl bg-[#285A3C] text-white font-semibold hover:bg-[#1E432D] disabled:opacity-60 shadow-xs"
-                      >
-                        {savingSettings ? 'Saving Settings...' : 'Save Storefront Settings'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="cfg-delhivery-weight"
+                              className="font-semibold text-[#1A3B2B] block"
+                            >
+                              Default Parcel Weight (grams) *
+                            </label>
+                            <input
+                              id="cfg-delhivery-weight"
+                              name="delhiveryDefaultWeightGrams"
+                              type="number"
+                              required
+                              min={50}
+                              step={50}
+                              value={settingsForm.delhiveryDefaultWeightGrams}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  delhiveryDefaultWeightGrams: Number(e.target.value),
+                                })
+                              }
+                              className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                            />
+                          </div>
+
+                          <fieldset className="sm:col-span-2 space-y-1.5">
+                            <legend className="font-semibold text-[#1A3B2B]">
+                              Default Package Dimensions (cm)
+                            </legend>
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <label
+                                  htmlFor="cfg-delhivery-len"
+                                  className="text-[10px] text-[#647268] block mb-0.5"
+                                >
+                                  Length (cm)
+                                </label>
+                                <input
+                                  id="cfg-delhivery-len"
+                                  name="delhiveryLengthCm"
+                                  type="number"
+                                  min={1}
+                                  value={settingsForm.delhiveryDefaultDimensions?.length ?? 34}
+                                  onChange={(e) =>
+                                    setSettingsForm({
+                                      ...settingsForm,
+                                      delhiveryDefaultDimensions: {
+                                        ...settingsForm.delhiveryDefaultDimensions,
+                                        length: Number(e.target.value),
+                                      },
+                                    })
+                                  }
+                                  className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                                />
+                              </div>
+                              <div>
+                                <label
+                                  htmlFor="cfg-delhivery-wid"
+                                  className="text-[10px] text-[#647268] block mb-0.5"
+                                >
+                                  Breadth (cm)
+                                </label>
+                                <input
+                                  id="cfg-delhivery-wid"
+                                  name="delhiveryBreadthCm"
+                                  type="number"
+                                  min={1}
+                                  value={settingsForm.delhiveryDefaultDimensions?.breadth ?? 26}
+                                  onChange={(e) =>
+                                    setSettingsForm({
+                                      ...settingsForm,
+                                      delhiveryDefaultDimensions: {
+                                        ...settingsForm.delhiveryDefaultDimensions,
+                                        breadth: Number(e.target.value),
+                                      },
+                                    })
+                                  }
+                                  className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                                />
+                              </div>
+                              <div>
+                                <label
+                                  htmlFor="cfg-delhivery-hgt"
+                                  className="text-[10px] text-[#647268] block mb-0.5"
+                                >
+                                  Height (cm)
+                                </label>
+                                <input
+                                  id="cfg-delhivery-hgt"
+                                  name="delhiveryHeightCm"
+                                  type="number"
+                                  min={1}
+                                  value={settingsForm.delhiveryDefaultDimensions?.height ?? 6}
+                                  onChange={(e) =>
+                                    setSettingsForm({
+                                      ...settingsForm,
+                                      delhiveryDefaultDimensions: {
+                                        ...settingsForm.delhiveryDefaultDimensions,
+                                        height: Number(e.target.value),
+                                      },
+                                    })
+                                  }
+                                  className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                                />
+                              </div>
+                            </div>
+                          </fieldset>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="cfg-delhivery-gst"
+                              className="font-semibold text-[#1A3B2B] block"
+                            >
+                              Seller GSTIN (optional)
+                            </label>
+                            <input
+                              id="cfg-delhivery-gst"
+                              name="delhiverySellerGst"
+                              type="text"
+                              autoCorrect="off"
+                              autoCapitalize="characters"
+                              spellCheck={false}
+                              value={settingsForm.delhiverySellerGst}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  delhiverySellerGst: e.target.value.toUpperCase(),
+                                })
+                              }
+                              placeholder="e.g. 36ABCDE1234F1Z5"
+                              className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white font-mono uppercase focus:outline-none focus:border-[#285A3C]"
+                            />
+                          </div>
+                        </div>
+
+                        {(() => {
+                          const webhookEndpoint = `${(
+                            import.meta.env.VITE_SUPABASE_URL ||
+                            'https://your-project-ref.supabase.co'
+                          ).replace(/\/$/, '')}/functions/v1/delhivery-webhook`;
+                          return (
+                            <div className="p-3 rounded-xl border border-[#D8C7B5] bg-white flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#647268] block">
+                                  Delhivery Push Scan Webhook URL
+                                </span>
+                                <code className="block font-mono text-[11px] text-[#1A3B2B] truncate">
+                                  {webhookEndpoint}
+                                </code>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard
+                                    .writeText(webhookEndpoint)
+                                    .then(() => {
+                                      setWebhookUrlCopied(true);
+                                      setTimeout(() => setWebhookUrlCopied(false), 2500);
+                                    })
+                                    .catch(() => showToast('Copy failed — copy URL manually', 'error'));
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8C7B5] bg-[#FAF5EE] text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#D0E9C0]/40 shrink-0"
+                              >
+                                <Copy className="w-3.5 h-3.5 text-[#285A3C]" />
+                                <span>{webhookUrlCopied ? 'Copied!' : 'Copy Webhook URL'}</span>
+                              </button>
+                              <span role="status" className="sr-only">
+                                {webhookUrlCopied ? 'Delhivery webhook URL copied to clipboard' : ''}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label htmlFor="cfg-announcements" className="font-semibold text-[#1A3B2B] block">
+                          Top Announcement Ticker Items (one per line)
+                        </label>
+                        <span id="cfg-announcements-hint" className="text-[11px] text-[#647268] block mb-1">
+                          Use <code className="font-mono bg-[#FAF5EE] px-1 rounded">{'{threshold}'}</code> to automatically insert your free-shipping amount.
+                        </span>
+                        <textarea
+                          id="cfg-announcements"
+                          name="announcementText"
+                          aria-describedby="cfg-announcements-hint"
+                          rows={4}
+                          value={settingsForm.announcementText}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, announcementText: e.target.value })
+                          }
+                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                        />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingSettings}
+                          className="px-5 py-2.5 rounded-xl bg-[#285A3C] text-white font-semibold hover:bg-[#1E432D] disabled:opacity-60 shadow-xs"
+                        >
+                          {savingSettings ? 'Saving Settings...' : 'Save Storefront Settings'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
                 )}
 
                 {/* 2. Service Benefits Manager */}
@@ -8287,132 +8294,132 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
-                    <ShoppingBag className="w-8 h-8 text-[#285A3C] mx-auto" />
-                    <h3 className="font-bold text-sm text-[#1A3B2B]">Orders Report</h3>
-                    <p className="text-xs text-[#647268]">
-                      Export all order records, payments, addresses, and tracking details.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        exportToCSV(
-                          'dorasani_orders',
-                          orders.map((o) => {
-                            const paymentsList: any[] = Array.isArray(o.payments)
-                              ? o.payments
-                              : o.payments
-                              ? [o.payments]
-                              : [];
-                            const primaryPayment =
-                              paymentsList.find(
-                                (p) => p?.status === 'paid' || p?.status === 'refunded'
-                              ) ||
-                              paymentsList[0] ||
-                              null;
-                            return {
-                              order_number: o.order_number,
-                              created_at: o.created_at,
-                              customer_name: o.customer_name,
-                              customer_email: o.customer_email,
-                              customer_phone: o.customer_phone,
-                              order_status: o.order_status,
-                              payment_method: o.payment_method,
-                              payment_status: o.payment_status,
-                              payment_provider:
-                                primaryPayment?.provider || (o.payment_method === 'cod' ? 'cod' : ''),
-                              razorpay_order_id: primaryPayment?.provider_order_id || '',
-                              razorpay_payment_id: primaryPayment?.provider_payment_id || '',
-                              subtotal_inr: o.subtotal_inr,
-                              discount_inr: o.discount_inr,
-                              shipping_fee_inr: o.shipping_fee_inr,
-                              total_inr: o.total_inr,
-                              coupon_code: o.coupon_code || '',
-                              delivery_option: o.delivery_option,
-                              courier_name: o.courier_name || '',
-                              tracking_id: o.tracking_id || '',
-                              items_count: Array.isArray(o.order_items) ? o.order_items.length : 0,
-                              shipping_address: o.shipping_address,
-                            };
-                          })
-                        )
-                      }
-                      className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
-                    >
-                      Export Orders (CSV)
-                    </button>
-                  </div>
+                    <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
+                      <ShoppingBag className="w-8 h-8 text-[#285A3C] mx-auto" />
+                      <h3 className="font-bold text-sm text-[#1A3B2B]">Orders Report</h3>
+                      <p className="text-xs text-[#647268]">
+                        Export all order records, payments, addresses, and tracking details.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportToCSV(
+                            'dorasani_orders',
+                            orders.map((o) => {
+                              const paymentsList: any[] = Array.isArray(o.payments)
+                                ? o.payments
+                                : o.payments
+                                  ? [o.payments]
+                                  : [];
+                              const primaryPayment =
+                                paymentsList.find(
+                                  (p) => p?.status === 'paid' || p?.status === 'refunded'
+                                ) ||
+                                paymentsList[0] ||
+                                null;
+                              return {
+                                order_number: o.order_number,
+                                created_at: o.created_at,
+                                customer_name: o.customer_name,
+                                customer_email: o.customer_email,
+                                customer_phone: o.customer_phone,
+                                order_status: o.order_status,
+                                payment_method: o.payment_method,
+                                payment_status: o.payment_status,
+                                payment_provider:
+                                  primaryPayment?.provider || (o.payment_method === 'cod' ? 'cod' : ''),
+                                razorpay_order_id: primaryPayment?.provider_order_id || '',
+                                razorpay_payment_id: primaryPayment?.provider_payment_id || '',
+                                subtotal_inr: o.subtotal_inr,
+                                discount_inr: o.discount_inr,
+                                shipping_fee_inr: o.shipping_fee_inr,
+                                total_inr: o.total_inr,
+                                coupon_code: o.coupon_code || '',
+                                delivery_option: o.delivery_option,
+                                courier_name: o.courier_name || '',
+                                tracking_id: o.tracking_id || '',
+                                items_count: Array.isArray(o.order_items) ? o.order_items.length : 0,
+                                shipping_address: o.shipping_address,
+                              };
+                            })
+                          )
+                        }
+                        className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
+                      >
+                        Export Orders (CSV)
+                      </button>
+                    </div>
 
-                  <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
-                    <Package className="w-8 h-8 text-[#285A3C] mx-auto" />
-                    <h3 className="font-bold text-sm text-[#1A3B2B]">Product Catalogue</h3>
-                    <p className="text-xs text-[#647268]">
-                      Export complete product database including SKUs, prices, and fabrics.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => exportToCSV('dorasani_products', products)}
-                      className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
-                    >
-                      Export Products (CSV)
-                    </button>
-                  </div>
+                    <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
+                      <Package className="w-8 h-8 text-[#285A3C] mx-auto" />
+                      <h3 className="font-bold text-sm text-[#1A3B2B]">Product Catalogue</h3>
+                      <p className="text-xs text-[#647268]">
+                        Export complete product database including SKUs, prices, and fabrics.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => exportToCSV('dorasani_products', products)}
+                        className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
+                      >
+                        Export Products (CSV)
+                      </button>
+                    </div>
 
-                  <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
-                    <Layers className="w-8 h-8 text-[#285A3C] mx-auto" />
-                    <h3 className="font-bold text-sm text-[#1A3B2B]">Inventory Snapshot</h3>
-                    <p className="text-xs text-[#647268]">
-                      Export current live stock counts and availability per SKU.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        exportToCSV(
-                          'dorasani_inventory',
-                          products.map((p) => ({
-                            title: p.title,
-                            sku: p.sku,
-                            stock: p.stock_quantity,
-                            status: p.status,
-                            in_stock: p.in_stock,
-                          }))
-                        )
-                      }
-                      className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
-                    >
-                      Export Inventory (CSV)
-                    </button>
-                  </div>
+                    <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
+                      <Layers className="w-8 h-8 text-[#285A3C] mx-auto" />
+                      <h3 className="font-bold text-sm text-[#1A3B2B]">Inventory Snapshot</h3>
+                      <p className="text-xs text-[#647268]">
+                        Export current live stock counts and availability per SKU.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportToCSV(
+                            'dorasani_inventory',
+                            products.map((p) => ({
+                              title: p.title,
+                              sku: p.sku,
+                              stock: p.stock_quantity,
+                              status: p.status,
+                              in_stock: p.in_stock,
+                            }))
+                          )
+                        }
+                        className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
+                      >
+                        Export Inventory (CSV)
+                      </button>
+                    </div>
 
-                  <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
-                    <History className="w-8 h-8 text-[#285A3C] mx-auto" />
-                    <h3 className="font-bold text-sm text-[#1A3B2B]">Stock Movements</h3>
-                    <p className="text-xs text-[#647268]">
-                      Export recent stock adjustments, restocks, and order deductions.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        exportToCSV(
-                          'dorasani_stock_movements',
-                          inventoryLedger.map((m) => ({
-                            date: m.created_at,
-                            product: m.products?.title || '',
-                            sku: m.products?.sku || '',
-                            previous_qty: m.previous_quantity,
-                            delta: m.quantity_changed,
-                            new_qty: m.new_quantity,
-                            reason: m.reason,
-                          }))
-                        )
-                      }
-                      className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
-                    >
-                      Export Ledger (CSV)
-                    </button>
+                    <div className="p-6 rounded-2xl border border-[#D8C7B5] bg-[#FAF5EE] space-y-3 text-center">
+                      <History className="w-8 h-8 text-[#285A3C] mx-auto" />
+                      <h3 className="font-bold text-sm text-[#1A3B2B]">Stock Movements</h3>
+                      <p className="text-xs text-[#647268]">
+                        Export recent stock adjustments, restocks, and order deductions.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          exportToCSV(
+                            'dorasani_stock_movements',
+                            inventoryLedger.map((m) => ({
+                              date: m.created_at,
+                              product: m.products?.title || '',
+                              sku: m.products?.sku || '',
+                              previous_qty: m.previous_quantity,
+                              delta: m.quantity_changed,
+                              new_qty: m.new_quantity,
+                              reason: m.reason,
+                            }))
+                          )
+                        }
+                        className="w-full py-2.5 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] shadow-xs"
+                      >
+                        Export Ledger (CSV)
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
               </div>
             )}
           </>
@@ -8978,8 +8985,72 @@ export const AdminDashboardPage: React.FC = () => {
                   </p>
                 </div>
 
+                {/* Size Chart Style Selector & Preview */}
+                <div className="flex flex-wrap items-center gap-2 w-full pt-1">
+                  <label
+                    htmlFor="kids-chart-style"
+                    className="text-[11px] font-semibold text-[#1A3B2B] shrink-0"
+                  >
+                    Size Chart Type:
+                  </label>
+                  <select
+                    id="kids-chart-style"
+                    value={productForm.kidsSizeChartStyle}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        kidsSizeChartStyle: e.target.value,
+                      }))
+                    }
+                    className="text-xs px-2.5 py-1 rounded-lg border border-[#D8C7B5] bg-white text-[#1A3B2B] font-medium focus:outline-none focus:border-[#285A3C]"
+                  >
+                    <option value="">
+                      Auto ({KIDS_SIZE_CHARTS[inferKidsSizeChartStyle({ title: productForm.title, subCategory: productForm.specificationsSubCategory, description: productForm.description })].title})
+                    </option>
+                    {KIDS_SIZE_CHART_ORDER.map((cid) => (
+                      <option key={cid} value={cid}>
+                        {KIDS_SIZE_CHARTS[cid].title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setKidsSizeChartOpen(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#BCD8AA] bg-white hover:bg-[#F3F8F1] text-[11px] font-semibold text-[#285A3C] transition-colors cursor-pointer"
+                  >
+                    <Ruler className="w-3 h-3" />
+                    <span>Preview Size Chart</span>
+                  </button>
+                </div>
+
                 {/* Quick Preset Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const baseP = Number(productForm.price_inr) || 1099;
+                      const baseM = Number(productForm.mrp_inr) || 1599;
+                      const generated: ProductSizeDraft[] = KIDS_STANDARD_AGE_SIZES.map((age) => {
+                        const calcPrice = Math.round((baseP * age.priceRatio) / 100) * 100 - 1;
+                        const calcMrp = Math.round((baseM * age.priceRatio) / 100) * 100 - 1;
+                        return {
+                          size: age.label,
+                          price: Math.max(499, calcPrice),
+                          mrp: Math.max(calcPrice, calcMrp),
+                          stock: Math.max(
+                            1,
+                            Math.round(productForm.stock_quantity / KIDS_STANDARD_AGE_SIZES.length) || 5
+                          ),
+                        };
+                      });
+                      setProductForm((prev) => ({ ...prev, sizes: generated }));
+                      showToast('Populated 12 Kids Chart Sizes (0-3 Months to 9-10 Years)!');
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold rounded border border-[#285A3C] bg-white text-[#285A3C] hover:bg-[#285A3C] hover:text-white transition-colors cursor-pointer"
+                  >
+                    👶 + Kids Chart Sizes (0-3M to 9-10Y)
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -9005,11 +9076,11 @@ export const AdminDashboardPage: React.FC = () => {
                         };
                       });
                       setProductForm((prev) => ({ ...prev, sizes: generated }));
-                      showToast('Populated 7 Kids Age Sizes with graduated pricing!');
+                      showToast('Populated 7 Kids Age Sizes (1-2Y to 11-12Y)!');
                     }}
-                    className="px-2.5 py-1 text-xs font-semibold rounded border border-[#285A3C] bg-white text-[#285A3C] hover:bg-[#285A3C] hover:text-white transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-xs font-semibold rounded border border-[#D8C7B5] bg-white text-[#1A3B2B] hover:bg-[#FAF5EE] transition-colors cursor-pointer"
                   >
-                    👶 + Kids Age Sizes (1-2Y to 11-12Y)
+                    + 1-2Y to 11-12Y
                   </button>
 
                   <button
@@ -9084,142 +9155,142 @@ export const AdminDashboardPage: React.FC = () => {
                   No size-specific pricing configured yet (selling price ₹{productForm.price_inr.toLocaleString('en-IN')} applies to all sizes). Click <strong>&quot;+ Kids Age Sizes&quot;</strong> above to set different prices per child age.
                 </p>
               ) : (
-              <div className="space-y-2">
-                <div className="grid grid-cols-12 gap-2 text-[11px] font-bold text-[#4F6355] px-2 uppercase tracking-wider">
-                  <span className="col-span-3 sm:col-span-3">Size / Age</span>
-                  <span className="col-span-3 sm:col-span-2">Price (₹)</span>
-                  <span className="col-span-3 sm:col-span-2">MRP (₹)</span>
-                  <span className="col-span-2 sm:col-span-2 text-center">Discount</span>
-                  <span className="col-span-2 sm:col-span-2">Stock</span>
-                  <span className="col-span-1 sm:col-span-1 text-right">Del</span>
-                </div>
+                <div className="space-y-2">
+                  <div className="grid grid-cols-12 gap-2 text-[11px] font-bold text-[#4F6355] px-2 uppercase tracking-wider">
+                    <span className="col-span-3 sm:col-span-3">Size / Age</span>
+                    <span className="col-span-3 sm:col-span-2">Price (₹)</span>
+                    <span className="col-span-3 sm:col-span-2">MRP (₹)</span>
+                    <span className="col-span-2 sm:col-span-2 text-center">Discount</span>
+                    <span className="col-span-2 sm:col-span-2">Stock</span>
+                    <span className="col-span-1 sm:col-span-1 text-right">Del</span>
+                  </div>
 
-                <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1">
-                  {productForm.sizes.map((sRow, sIdx) => {
-                    const rowPrice = Number(sRow.price) || 0;
-                    const rowMrp = Number(sRow.mrp) || rowPrice;
-                    const discPercent =
-                      rowMrp > rowPrice && rowMrp > 0
-                        ? Math.round(((rowMrp - rowPrice) / rowMrp) * 100)
-                        : 0;
+                  <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1">
+                    {productForm.sizes.map((sRow, sIdx) => {
+                      const rowPrice = Number(sRow.price) || 0;
+                      const rowMrp = Number(sRow.mrp) || rowPrice;
+                      const discPercent =
+                        rowMrp > rowPrice && rowMrp > 0
+                          ? Math.round(((rowMrp - rowPrice) / rowMrp) * 100)
+                          : 0;
 
-                    return (
-                      <div
-                        key={`size-row-${sIdx}`}
-                        className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-[#D8C7B5] shadow-2xs hover:border-[#285A3C] transition-colors"
-                      >
-                        <div className="col-span-3 sm:col-span-3">
-                          <input
-                            type="text"
-                            placeholder="e.g. 1 - 2 Yrs"
-                            value={sRow.size}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setProductForm((prev) => ({
-                                ...prev,
-                                sizes: prev.sizes.map((r, i) =>
-                                  i === sIdx ? { ...r, size: val } : r
-                                ),
-                              }));
-                            }}
-                            className="w-full text-xs p-1.5 rounded border border-[#D8C7B5] font-semibold text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
-                          />
-                        </div>
-
-                        <div className="col-span-3 sm:col-span-2">
-                          <div className="relative">
-                            <span className="absolute left-1.5 top-1.5 text-[10px] text-[#8E9B92]">₹</span>
+                      return (
+                        <div
+                          key={`size-row-${sIdx}`}
+                          className="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-[#D8C7B5] shadow-2xs hover:border-[#285A3C] transition-colors"
+                        >
+                          <div className="col-span-3 sm:col-span-3">
                             <input
-                              type="number"
-                              min={1}
-                              value={sRow.price}
+                              type="text"
+                              placeholder="e.g. 1 - 2 Yrs"
+                              value={sRow.size}
                               onChange={(e) => {
-                                const val = Math.max(0, Number(e.target.value));
+                                const val = e.target.value;
                                 setProductForm((prev) => ({
                                   ...prev,
                                   sizes: prev.sizes.map((r, i) =>
-                                    i === sIdx ? { ...r, price: val } : r
+                                    i === sIdx ? { ...r, size: val } : r
                                   ),
                                 }));
                               }}
-                              className="w-full text-xs pl-4 pr-1.5 py-1.5 rounded border border-[#D8C7B5] font-bold text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
+                              className="w-full text-xs p-1.5 rounded border border-[#D8C7B5] font-semibold text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
                             />
                           </div>
-                        </div>
 
-                        <div className="col-span-3 sm:col-span-2">
-                          <div className="relative">
-                            <span className="absolute left-1.5 top-1.5 text-[10px] text-[#8E9B92]">₹</span>
+                          <div className="col-span-3 sm:col-span-2">
+                            <div className="relative">
+                              <span className="absolute left-1.5 top-1.5 text-[10px] text-[#8E9B92]">₹</span>
+                              <input
+                                type="number"
+                                min={1}
+                                value={sRow.price}
+                                onChange={(e) => {
+                                  const val = Math.max(0, Number(e.target.value));
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    sizes: prev.sizes.map((r, i) =>
+                                      i === sIdx ? { ...r, price: val } : r
+                                    ),
+                                  }));
+                                }}
+                                className="w-full text-xs pl-4 pr-1.5 py-1.5 rounded border border-[#D8C7B5] font-bold text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="col-span-3 sm:col-span-2">
+                            <div className="relative">
+                              <span className="absolute left-1.5 top-1.5 text-[10px] text-[#8E9B92]">₹</span>
+                              <input
+                                type="number"
+                                min={1}
+                                value={sRow.mrp}
+                                onChange={(e) => {
+                                  const val = Math.max(0, Number(e.target.value));
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    sizes: prev.sizes.map((r, i) =>
+                                      i === sIdx ? { ...r, mrp: val } : r
+                                    ),
+                                  }));
+                                }}
+                                className="w-full text-xs pl-4 pr-1.5 py-1.5 rounded border border-[#D8C7B5] text-[#8E9B92] focus:border-[#285A3C] focus:outline-none bg-white"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="col-span-2 sm:col-span-2 text-center">
+                            {discPercent > 0 ? (
+                              <span className="text-[10px] font-bold text-[#1A3B2B] bg-[#D0E9C0] px-1.5 py-0.5 rounded">
+                                {discPercent}% OFF
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-[#A0A0A0]">-</span>
+                            )}
+                          </div>
+
+                          <div className="col-span-2 sm:col-span-2">
                             <input
                               type="number"
-                              min={1}
-                              value={sRow.mrp}
+                              min={0}
+                              placeholder="Stock"
+                              value={sRow.stock ?? ''}
                               onChange={(e) => {
-                                const val = Math.max(0, Number(e.target.value));
+                                const val = e.target.value === '' ? undefined : Math.max(0, Math.round(Number(e.target.value)));
                                 setProductForm((prev) => ({
                                   ...prev,
                                   sizes: prev.sizes.map((r, i) =>
-                                    i === sIdx ? { ...r, mrp: val } : r
+                                    i === sIdx ? { ...r, stock: val } : r
                                   ),
                                 }));
                               }}
-                              className="w-full text-xs pl-4 pr-1.5 py-1.5 rounded border border-[#D8C7B5] text-[#8E9B92] focus:border-[#285A3C] focus:outline-none bg-white"
+                              className="w-full text-xs p-1.5 rounded border border-[#D8C7B5] text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
                             />
                           </div>
-                        </div>
 
-                        <div className="col-span-2 sm:col-span-2 text-center">
-                          {discPercent > 0 ? (
-                            <span className="text-[10px] font-bold text-[#1A3B2B] bg-[#D0E9C0] px-1.5 py-0.5 rounded">
-                              {discPercent}% OFF
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-[#A0A0A0]">-</span>
-                          )}
+                          <div className="col-span-1 sm:col-span-1 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setProductForm((prev) => ({
+                                  ...prev,
+                                  sizes: prev.sizes.filter((_, i) => i !== sIdx),
+                                }));
+                              }}
+                              className="p-1 rounded text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Remove size"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-
-                        <div className="col-span-2 sm:col-span-2">
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="Stock"
-                            value={sRow.stock ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value === '' ? undefined : Math.max(0, Math.round(Number(e.target.value)));
-                              setProductForm((prev) => ({
-                                ...prev,
-                                sizes: prev.sizes.map((r, i) =>
-                                  i === sIdx ? { ...r, stock: val } : r
-                                ),
-                              }));
-                            }}
-                            className="w-full text-xs p-1.5 rounded border border-[#D8C7B5] text-[#1A3B2B] focus:border-[#285A3C] focus:outline-none bg-white"
-                          />
-                        </div>
-
-                        <div className="col-span-1 sm:col-span-1 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setProductForm((prev) => ({
-                                ...prev,
-                                sizes: prev.sizes.filter((_, i) => i !== sIdx),
-                              }));
-                            }}
-                            className="p-1 rounded text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Remove size"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
 
           {/* Color Swatches & Per-Color Photos (Colour Shifting) */}
           <div className="space-y-3 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE]/70 p-3.5">
@@ -9249,8 +9320,8 @@ export const AdminDashboardPage: React.FC = () => {
                             existingImgs.length > 0
                               ? existingImgs
                               : matchedUrl
-                              ? [matchedUrl]
-                              : [];
+                                ? [matchedUrl]
+                                : [];
                           return {
                             ...col,
                             image: nextImgs[0] || '',
@@ -9495,11 +9566,10 @@ export const AdminDashboardPage: React.FC = () => {
                               onClick={() =>
                                 setActiveColorPickerIndex(isPickerOpen ? null : cIdx)
                               }
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded border text-[11px] font-semibold shrink-0 transition-colors ${
-                                isPickerOpen
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded border text-[11px] font-semibold shrink-0 transition-colors ${isPickerOpen
                                   ? 'border-[#285A3C] bg-[#285A3C] text-white shadow-2xs'
                                   : 'border-[#BCD8AA] bg-[#F3F8F1] hover:bg-[#D0E9C0] text-[#1A3B2B]'
-                              }`}
+                                }`}
                               title="Pick one or more photos from the product gallery for this color"
                             >
                               <ImageIcon className="w-3 h-3" />
@@ -9510,9 +9580,8 @@ export const AdminDashboardPage: React.FC = () => {
                           {/* Upload one or multiple photos directly for this color */}
                           <label
                             title="Upload one or more photos directly to this color"
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#285A3C] bg-[#D0E9C0]/40 hover:bg-[#D0E9C0] text-[11px] font-semibold text-[#1A3B2B] cursor-pointer shrink-0 transition-colors ${
-                              uploadingTarget === uploadKey ? 'opacity-60 pointer-events-none' : ''
-                            }`}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#285A3C] bg-[#D0E9C0]/40 hover:bg-[#D0E9C0] text-[11px] font-semibold text-[#1A3B2B] cursor-pointer shrink-0 transition-colors ${uploadingTarget === uploadKey ? 'opacity-60 pointer-events-none' : ''
+                              }`}
                           >
                             <Upload className="w-3 h-3" />
                             <span>
@@ -9592,11 +9661,10 @@ export const AdminDashboardPage: React.FC = () => {
                           {colorImgs.map((imgUrl, imgIdx) => (
                             <div
                               key={`${cIdx}-assigned-${imgIdx}`}
-                              className={`relative group rounded-md border overflow-hidden bg-[#FAF5EE] shrink-0 ${
-                                imgIdx === 0
+                              className={`relative group rounded-md border overflow-hidden bg-[#FAF5EE] shrink-0 ${imgIdx === 0
                                   ? 'border-[#285A3C] ring-1 ring-[#285A3C]'
                                   : 'border-[#D8C7B5]'
-                              }`}
+                                }`}
                             >
                               <img
                                 src={imgUrl}
@@ -9604,11 +9672,10 @@ export const AdminDashboardPage: React.FC = () => {
                                 className="w-12 h-14 object-cover object-top"
                               />
                               <span
-                                className={`absolute top-0.5 left-0.5 px-1 rounded text-[8px] font-bold ${
-                                  imgIdx === 0
+                                className={`absolute top-0.5 left-0.5 px-1 rounded text-[8px] font-bold ${imgIdx === 0
                                     ? 'bg-[#285A3C] text-white'
                                     : 'bg-black/60 text-white'
-                                }`}
+                                  }`}
                               >
                                 {imgIdx === 0 ? 'Cover' : `#${imgIdx + 1}`}
                               </span>
@@ -9720,11 +9787,10 @@ export const AdminDashboardPage: React.FC = () => {
                                       }),
                                     }));
                                   }}
-                                  className={`relative rounded-lg border-2 overflow-hidden transition-all bg-white cursor-pointer ${
-                                    isSelectedForColor
+                                  className={`relative rounded-lg border-2 overflow-hidden transition-all bg-white cursor-pointer ${isSelectedForColor
                                       ? 'border-[#285A3C] ring-2 ring-[#285A3C]'
                                       : 'border-[#D8C7B5] hover:border-[#285A3C]'
-                                  }`}
+                                    }`}
                                 >
                                   <img
                                     src={u}
@@ -9767,9 +9833,8 @@ export const AdminDashboardPage: React.FC = () => {
                 type="button"
                 disabled={uploadingTarget === 'product-image'}
                 onClick={() => productImagesInputRef.current?.click()}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#285A3C] bg-[#D0E9C0] text-xs font-semibold text-[#1A3B2B] hover:bg-[#BDE0A8] cursor-pointer transition-colors shadow-2xs ${
-                  uploadingTarget === 'product-image' ? 'opacity-60 pointer-events-none' : ''
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#285A3C] bg-[#D0E9C0] text-xs font-semibold text-[#1A3B2B] hover:bg-[#BDE0A8] cursor-pointer transition-colors shadow-2xs ${uploadingTarget === 'product-image' ? 'opacity-60 pointer-events-none' : ''
+                  }`}
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>
@@ -9848,11 +9913,10 @@ export const AdminDashboardPage: React.FC = () => {
                     return (
                       <div
                         key={`${url}-${idx}`}
-                        className={`relative group rounded-lg border overflow-hidden bg-[#FAF5EE] flex flex-col ${
-                          isPrimary
+                        className={`relative group rounded-lg border overflow-hidden bg-[#FAF5EE] flex flex-col ${isPrimary
                             ? 'border-[#285A3C] ring-1.5 ring-[#285A3C]'
                             : 'border-[#D8C7B5]'
-                        }`}
+                          }`}
                       >
                         <div className="relative aspect-[3/4] w-full bg-[#FAF5EE] overflow-hidden">
                           <img
@@ -9861,11 +9925,10 @@ export const AdminDashboardPage: React.FC = () => {
                             className="w-full h-full object-cover object-top"
                           />
                           <span
-                            className={`absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold shadow-xs ${
-                              isPrimary
+                            className={`absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold shadow-xs ${isPrimary
                                 ? 'bg-[#285A3C] text-white'
                                 : 'bg-black/60 text-white'
-                            }`}
+                              }`}
                           >
                             {isPrimary ? '★ Primary' : `#${idx + 1}`}
                           </span>
@@ -10312,8 +10375,8 @@ export const AdminDashboardPage: React.FC = () => {
             const activeCourier = activeShip?.courier_partner || orderEditTarget.courier_name;
             const isDelhiveryActive =
               Boolean(activeShip) &&
-              (!activeShip.courier_partner ||
-                /delhivery/i.test(String(activeShip.courier_partner)))
+                (!activeShip.courier_partner ||
+                  /delhivery/i.test(String(activeShip.courier_partner)))
                 ? true
                 : Boolean(activeWaybill && /delhivery/i.test(String(activeCourier || '')));
 
@@ -10344,9 +10407,8 @@ export const AdminDashboardPage: React.FC = () => {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#D8C7B5] text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#FAF5EE] disabled:opacity-60"
                     >
                       <RefreshCw
-                        className={`w-3 h-3 text-[#285A3C] ${
-                          syncingOrderId === orderEditTarget.id ? 'animate-spin' : ''
-                        }`}
+                        className={`w-3 h-3 text-[#285A3C] ${syncingOrderId === orderEditTarget.id ? 'animate-spin' : ''
+                          }`}
                       />
                       <span>Sync Live Scans</span>
                     </button>
@@ -10654,9 +10716,8 @@ export const AdminDashboardPage: React.FC = () => {
                 Category / Explore Pill Image URL
               </label>
               <label
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[#285A3C] bg-[#D0E9C0]/40 text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#D0E9C0] cursor-pointer transition-colors ${
-                  uploadingTarget === 'category-image' ? 'opacity-60 pointer-events-none' : ''
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[#285A3C] bg-[#D0E9C0]/40 text-[11px] font-semibold text-[#1A3B2B] hover:bg-[#D0E9C0] cursor-pointer transition-colors ${uploadingTarget === 'category-image' ? 'opacity-60 pointer-events-none' : ''
+                  }`}
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>
@@ -13807,6 +13868,17 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </form>
       </ModalDialog>
+
+      <KidsSizeChartModal
+        open={kidsSizeChartOpen}
+        onClose={() => setKidsSizeChartOpen(false)}
+        defaultStyle={inferKidsSizeChartStyle({
+          kidsSizeChartStyle: productForm.kidsSizeChartStyle || undefined,
+          title: productForm.title,
+          subCategory: productForm.specificationsSubCategory,
+          description: productForm.description,
+        })}
+      />
     </div>
   );
 };

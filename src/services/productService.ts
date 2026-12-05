@@ -421,6 +421,13 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
     reviewsCount: Number(row.reviews_count ?? 0),
     soldCount: Number(row.sold_count ?? 0),
     tags: Array.isArray(specs.tags) ? specs.tags : [],
+    kidsSizeChartStyle:
+      specs.kidsSizeChartStyle === 'midi_frock' ||
+      specs.kidsSizeChartStyle === 'full_frock' ||
+      specs.kidsSizeChartStyle === 'crop_top_skirt' ||
+      specs.kidsSizeChartStyle === 'normal_top_skirt'
+        ? specs.kidsSizeChartStyle
+        : undefined,
     primaryImage: safeImages[0],
     images: safeImages,
     colors,

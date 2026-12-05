@@ -49,6 +49,7 @@ export interface Product {
   tags?: string[];
   sizes?: string[];
   sizeVariants?: ProductSizeOption[];
+  kidsSizeChartStyle?: 'midi_frock' | 'full_frock' | 'crop_top_skirt' | 'normal_top_skirt';
   primaryImage: string;
   images: string[];
   colors: ProductColorVariant[];
