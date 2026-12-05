@@ -3,7 +3,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://dorasanicollections.com/</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -17,7 +17,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/shop</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
     <image:image>
@@ -27,7 +27,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/sarees</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -37,7 +37,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/lehengas</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -47,7 +47,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/ethnic-wear</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -57,7 +57,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/kurtis</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
@@ -67,7 +67,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/kids-wear</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
@@ -77,7 +77,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/festive</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
@@ -87,7 +87,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/new-arrivals</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -97,7 +97,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/collections/bestsellers</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <image:image>
@@ -107,7 +107,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/heritage</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -117,7 +117,7 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/about</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <image:image>
@@ -127,43 +127,93 @@
   </url>
   <url>
     <loc>https://dorasanicollections.com/faq</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://dorasanicollections.com/contact</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://dorasanicollections.com/shipping-policy</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://dorasanicollections.com/returns-policy</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://dorasanicollections.com/privacy-policy</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://dorasanicollections.com/terms</loc>
-    <lastmod>2026-11-30</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://dorasanicollections.com/products/abc</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796448949209-7xiqr-img-20261112-151349.jpg</image:loc>
+      <image:title>ABC</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/kushi-blue</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796267420054-1t13f-img-20261202-wa0453-1.jpg</image:loc>
+      <image:title>KUSHI-BLUE</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796267488713-pob11-img-20261114-wa0321-1.jpg</image:loc>
+      <image:title>KUSHI-BLUE — View 2</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/sico-gadwal-saree-1</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796265422681-x5ja5-img-20261112-195543.jpg</image:loc>
+      <image:title>Sico Gadwal Saree-1</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796265428446-rzkkc-img-20261112-195645.jpg</image:loc>
+      <image:title>Sico Gadwal Saree-1 — View 2</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796447300346-obm1t-img-20261112-151509-copy.jpg</image:loc>
+      <image:title>Sico Gadwal Saree-1 — View 3</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796447308778-5pgvl-img-20261112-151616-copy.jpg</image:loc>
+      <image:title>Sico Gadwal Saree-1 — View 4</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796447314981-3xpp7-img-20261112-152002-copy.jpg</image:loc>
+      <image:title>Sico Gadwal Saree-1 — View 5</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://dorasanicollections.com/products/sico-gadwal</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
@@ -173,6 +223,28 @@
     <image:image>
       <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1795765038904-609sy-img-20261112-151349.jpg</image:loc>
       <image:title>SICO - GADWAL — View 2</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796219621024-7iqo3-img-20261112-151509.jpg</image:loc>
+      <image:title>SICO - GADWAL — View 3</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796219628787-7vm0w-img-20261112-151646.jpg</image:loc>
+      <image:title>SICO - GADWAL — View 4</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796219643108-s5oo0-img-20261112-152457.jpg</image:loc>
+      <image:title>SICO - GADWAL — View 5</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/organza-floral-saree</loc>
+    <lastmod>2026-11-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1794379700385-j397y-organza-floral-saree.jpg</image:loc>
+      <image:title>Organza Floral Saree</image:title>
     </image:image>
   </url>
   <url>
@@ -193,16 +265,6 @@
     <image:image>
       <image:loc>https://dorasanicollections.com/assets/products/chanderi_cotton_saree.jpg</image:loc>
       <image:title>Chanderi Cotton Saree</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://dorasanicollections.com/products/tussar-silk-saree</loc>
-    <lastmod>2026-11-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/tussar_silk_saree.jpg</image:loc>
-      <image:title>Tussar Silk Saree</image:title>
     </image:image>
   </url>
   <url>
@@ -228,36 +290,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://dorasanicollections.com/products/kanchipuram-bridal-saree</loc>
-    <lastmod>2026-11-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/kanchipuram_bridal_saree.jpg</image:loc>
-      <image:title>Kanchipuram Bridal Saree</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://dorasanicollections.com/products/linen-silk-saree</loc>
-    <lastmod>2026-11-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/linen_silk_saree.jpg</image:loc>
-      <image:title>Linen Silk Saree</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://dorasanicollections.com/products/bridal-silk-lehenga</loc>
-    <lastmod>2026-11-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/bridal_silk_lehenga.jpg</image:loc>
-      <image:title>Bridal Silk Lehenga</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://dorasanicollections.com/products/wedding-lehenga-set</loc>
     <lastmod>2026-11-05</lastmod>
     <changefreq>weekly</changefreq>
@@ -278,23 +310,23 @@
     </image:image>
   </url>
   <url>
-    <loc>https://dorasanicollections.com/products/organza-floral-saree</loc>
-    <lastmod>2026-11-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1794379700385-j397y-organza-floral-saree.jpg</image:loc>
-      <image:title>Organza Floral Saree</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://dorasanicollections.com/products/velvet-lehenga-set</loc>
+    <loc>https://dorasanicollections.com/products/pastel-organza-lehenga</loc>
     <lastmod>2026-11-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/velvet_lehenga_set.jpg</image:loc>
-      <image:title>Velvet Lehenga Set</image:title>
+      <image:loc>https://dorasanicollections.com/assets/products/pastel_organza_lehenga.jpg</image:loc>
+      <image:title>Pastel Organza Lehenga</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/tussar-silk-saree</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/tussar_silk_saree.jpg</image:loc>
+      <image:title>Tussar Silk Saree</image:title>
     </image:image>
   </url>
   <url>
@@ -372,13 +404,43 @@
     </image:image>
   </url>
   <url>
-    <loc>https://dorasanicollections.com/products/pastel-organza-lehenga</loc>
+    <loc>https://dorasanicollections.com/products/velvet-lehenga-set</loc>
     <lastmod>2026-11-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/pastel_organza_lehenga.jpg</image:loc>
-      <image:title>Pastel Organza Lehenga</image:title>
+      <image:loc>https://dorasanicollections.com/assets/products/velvet_lehenga_set.jpg</image:loc>
+      <image:title>Velvet Lehenga Set</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/kanchipuram-bridal-saree</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/kanchipuram_bridal_saree.jpg</image:loc>
+      <image:title>Kanchipuram Bridal Saree</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/linen-silk-saree</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/linen_silk_saree.jpg</image:loc>
+      <image:title>Linen Silk Saree</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/bridal-silk-lehenga</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/bridal_silk_lehenga.jpg</image:loc>
+      <image:title>Bridal Silk Lehenga</image:title>
     </image:image>
   </url>
 </urlset>
