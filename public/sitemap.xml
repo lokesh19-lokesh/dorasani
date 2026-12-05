@@ -162,6 +162,38 @@
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://dorasanicollections.com/products/gadwal-100</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796455511145-pm5hd-img-20261112-150553.jpg</image:loc>
+      <image:title>Gadwal-100</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796455522685-e8apu-img-20261112-151349.jpg</image:loc>
+      <image:title>Gadwal-100 — View 2</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796455529748-yhgpl-img-20261112-151509-copy.jpg</image:loc>
+      <image:title>Gadwal-100 — View 3</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1796455535672-nzi1b-img-20261112-151616-copy.jpg</image:loc>
+      <image:title>Gadwal-100 — View 4</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/kanjivaram_silk_saree.jpg</image:loc>
+      <image:title>Gadwal-100 — View 5</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/gadwal-sarees-100</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
     <loc>https://dorasanicollections.com/products/abc</loc>
     <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
@@ -238,26 +270,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://dorasanicollections.com/products/organza-floral-saree</loc>
-    <lastmod>2026-11-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1794379700385-j397y-organza-floral-saree.jpg</image:loc>
-      <image:title>Organza Floral Saree</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://dorasanicollections.com/products/banarasi-silk-saree</loc>
-    <lastmod>2026-11-18</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/banarasi_silk_saree.jpg</image:loc>
-      <image:title>Banarasi Silk Saree</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://dorasanicollections.com/products/chanderi-cotton-saree</loc>
     <lastmod>2026-11-18</lastmod>
     <changefreq>weekly</changefreq>
@@ -320,6 +332,16 @@
     </image:image>
   </url>
   <url>
+    <loc>https://dorasanicollections.com/products/velvet-lehenga-set</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/velvet_lehenga_set.jpg</image:loc>
+      <image:title>Velvet Lehenga Set</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://dorasanicollections.com/products/tussar-silk-saree</loc>
     <lastmod>2026-11-05</lastmod>
     <changefreq>weekly</changefreq>
@@ -327,16 +349,6 @@
     <image:image>
       <image:loc>https://dorasanicollections.com/assets/products/tussar_silk_saree.jpg</image:loc>
       <image:title>Tussar Silk Saree</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://dorasanicollections.com/products/embroidered-anarkali-set</loc>
-    <lastmod>2026-11-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/embroidered_anarkali.jpg</image:loc>
-      <image:title>Embroidered Anarkali Set</image:title>
     </image:image>
   </url>
   <url>
@@ -404,13 +416,13 @@
     </image:image>
   </url>
   <url>
-    <loc>https://dorasanicollections.com/products/velvet-lehenga-set</loc>
+    <loc>https://dorasanicollections.com/products/embroidered-anarkali-set</loc>
     <lastmod>2026-11-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <image:image>
-      <image:loc>https://dorasanicollections.com/assets/products/velvet_lehenga_set.jpg</image:loc>
-      <image:title>Velvet Lehenga Set</image:title>
+      <image:loc>https://dorasanicollections.com/assets/products/embroidered_anarkali.jpg</image:loc>
+      <image:title>Embroidered Anarkali Set</image:title>
     </image:image>
   </url>
   <url>
@@ -441,6 +453,26 @@
     <image:image>
       <image:loc>https://dorasanicollections.com/assets/products/bridal_silk_lehenga.jpg</image:loc>
       <image:title>Bridal Silk Lehenga</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/organza-floral-saree</loc>
+    <lastmod>2026-11-11</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://irtvutkwjdjkghobnnct.supabase.co/storage/v1/object/public/product-images/catalog/1794379700385-j397y-organza-floral-saree.jpg</image:loc>
+      <image:title>Organza Floral Saree</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://dorasanicollections.com/products/banarasi-silk-saree</loc>
+    <lastmod>2026-11-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://dorasanicollections.com/assets/products/banarasi_silk_saree.jpg</image:loc>
+      <image:title>Banarasi Silk Saree</image:title>
     </image:image>
   </url>
 </urlset>
