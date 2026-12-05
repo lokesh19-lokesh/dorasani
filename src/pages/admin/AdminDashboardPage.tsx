@@ -978,6 +978,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [savingExploreAndFilters, setSavingExploreAndFilters] = useState<boolean>(false);
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [uploadProgressText, setUploadProgressText] = useState<string>('');
+  const [optimizingImages, setOptimizingImages] = useState(false);
+  const [optimizeProgressText, setOptimizeProgressText] = useState('');
   const [activeColorPickerIndex, setActiveColorPickerIndex] = useState<number | null>(null);
   const [kidsSizeChartOpen, setKidsSizeChartOpen] = useState(false);
   const productImagesInputRef = useRef<HTMLInputElement>(null);
@@ -1437,6 +1439,30 @@ export const AdminDashboardPage: React.FC = () => {
     } finally {
       setUploadingTarget(null);
       setUploadProgressText('');
+    }
+  };
+
+  const handleOptimizeHeavyPhotos = async () => {
+    if (optimizingImages) return;
+    setOptimizingImages(true);
+    setOptimizeProgressText('Scanning heavy photos...');
+    try {
+      const res = await adminService.optimizeOversizedStorageImages((msg) =>
+        setOptimizeProgressText(msg)
+      );
+      if (res.scanned === 0) {
+        showToast('All catalog & category photos are already lightweight!');
+      } else {
+        const savedMb = (res.savedBytes / (1024 * 1024)).toFixed(1);
+        showToast(
+          `Optimized ${res.optimized}/${res.scanned} heavy photos (saved ${savedMb} MB)!`
+        );
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to optimize storage photos.', 'error');
+    } finally {
+      setOptimizingImages(false);
+      setOptimizeProgressText('');
     }
   };
 
@@ -4316,14 +4342,35 @@ export const AdminDashboardPage: React.FC = () => {
                     </select>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={openCreateProductModal}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] transition-colors shadow-xs"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add New Product</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={optimizingImages}
+                      onClick={() => void handleOptimizeHeavyPhotos()}
+                      title="Compress existing 5–8 MB catalog images in-place so product pages load ~50x faster"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#285A3C]/40 bg-[#FAF5EE] text-[#285A3C] text-xs font-semibold hover:bg-[#D0E9C0]/40 disabled:opacity-60 transition-colors cursor-pointer"
+                    >
+                      {optimizingImages ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5 text-[#C99632]" />
+                      )}
+                      <span>
+                        {optimizingImages
+                          ? optimizeProgressText || 'Optimizing...'
+                          : 'Optimize Heavy Photos'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={openCreateProductModal}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] transition-colors shadow-xs"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add New Product</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Products Table */}

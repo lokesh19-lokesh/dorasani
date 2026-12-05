@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { invalidateStorefrontCache } from './productService';
 import { resolveEffectiveOrderStatus } from '../utils/adminAnalytics';
+import { compressImageBlob } from '../utils/imageCompression';
 import type { Json, TablesUpdate, UserRoleType } from '../types/supabase';
 import type { ProductColorVariant, UserRole } from '../types';
 
@@ -879,6 +880,18 @@ export const adminService = {
       contentType = 'image/jpeg';
     }
 
+    let uploadBody: Blob = file;
+    if (contentType !== 'image/svg+xml') {
+      const compressed = await compressImageBlob(file, {
+        maxDimension: bucket === 'homepage-banners' ? 1920 : 1500,
+        quality: bucket === 'homepage-banners' ? 0.86 : 0.84,
+        skipBelowBytes: 220 * 1024,
+        mimeType: 'image/webp',
+      });
+      uploadBody = compressed.blob;
+      contentType = compressed.mimeType;
+    }
+
     const baseName =
       file.name
         .replace(/\.[^/.]+$/, '')
@@ -898,8 +911,8 @@ export const adminService = {
 
     const { error } = await supabase.storage
       .from(bucket)
-      .upload(path, file, {
-        cacheControl: '3600',
+      .upload(path, uploadBody, {
+        cacheControl: '31536000',
         upsert: false,
         contentType,
       });
@@ -911,6 +924,98 @@ export const adminService = {
 
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
     return data.publicUrl;
+  },
+
+  async optimizeOversizedStorageImages(
+    onProgress?: (msg: string) => void
+  ): Promise<{ scanned: number; optimized: number; savedBytes: number; failed: number }> {
+    if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+
+    const targets: Array<{
+      bucket: 'product-images' | 'category-images';
+      prefix: string;
+    }> = [
+      { bucket: 'product-images', prefix: 'catalog' },
+      { bucket: 'product-images', prefix: '' },
+      { bucket: 'category-images', prefix: '' },
+    ];
+
+    const minSizeThreshold = 350 * 1024;
+    const heavyItems: Array<{
+      bucket: 'product-images' | 'category-images';
+      path: string;
+      size: number;
+      mimetype: string;
+    }> = [];
+
+    for (const target of targets) {
+      const { data: list, error } = await supabase.storage
+        .from(target.bucket)
+        .list(target.prefix, { limit: 500 });
+      if (error || !Array.isArray(list)) continue;
+      for (const entry of list) {
+        const size = Number(entry?.metadata?.size || 0);
+        const mimetype = String(entry?.metadata?.mimetype || 'image/jpeg').toLowerCase();
+        if (!entry?.metadata || size <= minSizeThreshold) continue;
+        if (mimetype === 'image/svg+xml' || mimetype === 'image/gif') continue;
+        const fullPath = target.prefix ? `${target.prefix}/${entry.name}` : entry.name;
+        heavyItems.push({ bucket: target.bucket, path: fullPath, size, mimetype });
+      }
+    }
+
+    let optimized = 0;
+    let failed = 0;
+    let savedBytes = 0;
+
+    for (let i = 0; i < heavyItems.length; i++) {
+      const item = heavyItems[i];
+      onProgress?.(`Optimizing ${i + 1} / ${heavyItems.length}: ${item.path.split('/').pop()}`);
+      try {
+        const { data: pubData } = supabase.storage.from(item.bucket).getPublicUrl(item.path);
+        const res = await fetch(`${pubData.publicUrl}?t=${Date.now()}`);
+        if (!res.ok) {
+          failed++;
+          continue;
+        }
+        const originalBlob = await res.blob();
+        const isWebp = item.path.toLowerCase().endsWith('.webp');
+        const compressed = await compressImageBlob(originalBlob, {
+          maxDimension: 1450,
+          quality: 0.82,
+          skipBelowBytes: 300 * 1024,
+          mimeType: isWebp ? 'image/webp' : 'image/jpeg',
+        });
+
+        if (!compressed.compressed || compressed.blob.size >= originalBlob.size * 0.9) {
+          continue;
+        }
+
+        const { error: updErr } = await supabase.storage
+          .from(item.bucket)
+          .update(item.path, compressed.blob, {
+            upsert: true,
+            cacheControl: '31536000',
+            contentType: compressed.mimeType,
+          });
+
+        if (updErr) {
+          failed++;
+          continue;
+        }
+
+        optimized++;
+        savedBytes += Math.max(0, originalBlob.size - compressed.blob.size);
+      } catch {
+        failed++;
+      }
+    }
+
+    return {
+      scanned: heavyItems.length,
+      optimized,
+      savedBytes,
+      failed,
+    };
   },
 
   async deleteCategory(id: string) {

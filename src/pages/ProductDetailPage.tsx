@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Share2,
@@ -74,6 +74,8 @@ export const ProductDetailPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
 
   const [selectedImage, setSelectedImage] = useState<string>('');
+  const [mainImageLoaded, setMainImageLoaded] = useState<boolean>(false);
+  const mainImgRef = useRef<HTMLImageElement | null>(null);
   const [selectedColor, setSelectedColor] = useState<string>('Standard');
   const [selectedSize, setSelectedSize] = useState<string>('Free Size');
   const [kidsSizeChartOpen, setKidsSizeChartOpen] = useState<boolean>(false);
@@ -114,10 +116,11 @@ export const ProductDetailPage: React.FC = () => {
 
     productService
       .getProductBySlug(slug)
-      .then(async (live) => {
+      .then((live) => {
         if (!isMounted) return;
         if (!live) {
           setProduct(null);
+          setLoading(false);
           return;
         }
         setProduct(live);
@@ -142,15 +145,19 @@ export const ProductDetailPage: React.FC = () => {
         const initialSize = matchedSize || live.sizes?.[0] || 'Free Size';
         setSelectedSize(initialSize);
 
-        const [related, prodReviews] = await Promise.all([
+        // Render product immediately without blocking on related products & reviews
+        setLoading(false);
+
+        Promise.all([
           productService.getRelatedProducts(live.categorySlug, live.id, 4),
           productService.getProductReviews(live.id),
-        ]);
-        if (!isMounted) return;
-        setRelatedProducts(related);
-        setReviews(prodReviews);
+        ]).then(([related, prodReviews]) => {
+          if (!isMounted) return;
+          setRelatedProducts(related);
+          setReviews(prodReviews);
+        });
       })
-      .finally(() => {
+      .catch(() => {
         if (isMounted) setLoading(false);
       });
 
@@ -207,6 +214,35 @@ export const ProductDetailPage: React.FC = () => {
     if (!product) return undefined;
     return buildProductPageGraph(product, reviews, siteSettings);
   }, [product, reviews, siteSettings]);
+
+  const activeMainImgUrl = useMemo(() => {
+    if (!product) return '';
+    const v = getColorVariant(product, selectedColor);
+    const colImgs = [
+      ...(Array.isArray(v?.images) ? v.images : []),
+      ...(v?.image ? [v.image] : []),
+    ].filter(Boolean);
+    const list =
+      colImgs.length > 0
+        ? colImgs
+        : product.images.length > 0
+        ? product.images
+        : [product.primaryImage].filter(Boolean);
+    return (list.includes(selectedImage) ? selectedImage : '') || colImgs[0] || list[0] || product.primaryImage;
+  }, [product, selectedColor, selectedImage]);
+
+  useEffect(() => {
+    if (!activeMainImgUrl) {
+      setMainImageLoaded(true);
+      return;
+    }
+    const el = mainImgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setMainImageLoaded(true);
+    } else {
+      setMainImageLoaded(false);
+    }
+  }, [activeMainImgUrl]);
 
   if (loading) {
     return (
@@ -572,15 +608,28 @@ export const ProductDetailPage: React.FC = () => {
             </div>
 
             <div className="flex-1 w-full rounded-xl overflow-hidden border border-[#D8C7B5] shadow-sm bg-[#FAF5EE] relative aspect-[4/5] group">
+              {!mainImageLoaded && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-br from-[#FAF5EE] via-[#F0E4D4] to-[#FAF5EE] animate-pulse flex items-center justify-center z-0"
+                >
+                  <Loader2 className="w-6 h-6 text-[#285A3C]/40 animate-spin" />
+                </div>
+              )}
               <OptimizedPicture
                 key={`${displayedMainImage}-${selectedColor}`}
+                imgRef={mainImgRef}
                 src={displayedMainImage}
                 alt={`${product.title} — ${selectedColor} — ${product.fabric || product.category}`}
                 sizes="(max-width: 1024px) 94vw, 56vw"
                 fetchPriority="high"
                 loading="eager"
-                pictureClassName="w-full h-full block"
-                className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                onLoad={() => setMainImageLoaded(true)}
+                onError={() => setMainImageLoaded(true)}
+                pictureClassName="w-full h-full block relative z-[1]"
+                className={`w-full h-full object-cover object-top transition-all duration-500 group-hover:scale-105 ${
+                  mainImageLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
               />
               {product.colors.length > 1 && activeColorVariant && (
                 <div className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/92 backdrop-blur-xs border border-[#D8C7B5] shadow-sm text-xs font-semibold text-[#1A3B2B]">

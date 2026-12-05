@@ -46,18 +46,57 @@ interface RawCategoryRow {
 interface CacheEntry<T = unknown> {
   value: T;
   expiresAt: number;
+  staleUntil: number;
 }
 
 const STOREFRONT_CACHE_TTL_MS = 60_000;
+const STOREFRONT_STALE_TTL_MS = 10 * 60_000;
 const REVIEWS_CACHE_TTL_MS = 15_000;
+const SESSION_CACHE_PREFIX = 'dorasani_swr_v1:';
 
 const responseCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
+
+function readSessionCache<T>(key: string): CacheEntry<T> | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${key}`);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as CacheEntry<T>;
+    if (parsed && typeof parsed.expiresAt === 'number' && typeof parsed.staleUntil === 'number') {
+      return parsed;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeSessionCache<T>(key: string, entry: CacheEntry<T>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(`${SESSION_CACHE_PREFIX}${key}`, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
 
 export function invalidateStorefrontCache(prefix?: string): void {
   if (!prefix) {
     responseCache.clear();
     inFlightRequests.clear();
+    if (typeof window !== 'undefined') {
+      try {
+        const toRemove: string[] = [];
+        for (let i = 0; i < window.sessionStorage.length; i++) {
+          const k = window.sessionStorage.key(i);
+          if (k && k.startsWith(SESSION_CACHE_PREFIX)) toRemove.push(k);
+        }
+        toRemove.forEach((k) => window.sessionStorage.removeItem(k));
+      } catch {
+        // Ignore storage errors
+      }
+    }
     return;
   }
   for (const key of responseCache.keys()) {
@@ -70,6 +109,32 @@ export function invalidateStorefrontCache(prefix?: string): void {
       inFlightRequests.delete(key);
     }
   }
+  if (typeof window !== 'undefined') {
+    try {
+      const targetPrefix = `${SESSION_CACHE_PREFIX}${prefix}`;
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.sessionStorage.length; i++) {
+        const k = window.sessionStorage.key(i);
+        if (k && k.startsWith(targetPrefix)) toRemove.push(k);
+      }
+      toRemove.forEach((k) => window.sessionStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+function seedProductCacheEntry(product: Product): void {
+  if (!product?.slug) return;
+  const key = `product:${product.slug}`;
+  const now = Date.now();
+  const entry: CacheEntry<Product> = {
+    value: product,
+    expiresAt: now + STOREFRONT_CACHE_TTL_MS,
+    staleUntil: now + STOREFRONT_STALE_TTL_MS,
+  };
+  responseCache.set(key, entry);
+  writeSessionCache(key, entry);
 }
 
 async function withCache<T>(
@@ -77,30 +142,49 @@ async function withCache<T>(
   ttlMs: number,
   fetcher: () => Promise<{ value: T; cacheable: boolean }>
 ): Promise<T> {
-  const cached = responseCache.get(key) as CacheEntry<T> | undefined;
-  if (cached && cached.expiresAt > Date.now()) {
+  const now = Date.now();
+  const memCached = responseCache.get(key) as CacheEntry<T> | undefined;
+  const cached = memCached || (ttlMs >= STOREFRONT_CACHE_TTL_MS ? readSessionCache<T>(key) : undefined);
+  if (!memCached && cached) {
+    responseCache.set(key, cached);
+  }
+
+  if (cached && cached.expiresAt > now) {
     return cached.value;
   }
 
-  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
-  if (existing) {
-    return existing;
+  const refreshInBackground = () => {
+    if (inFlightRequests.has(key)) return inFlightRequests.get(key) as Promise<T>;
+    const req = (async () => {
+      try {
+        const { value, cacheable } = await fetcher();
+        if (cacheable && ttlMs > 0) {
+          const t = Date.now();
+          const entry: CacheEntry<T> = {
+            value,
+            expiresAt: t + ttlMs,
+            staleUntil: t + Math.max(ttlMs, STOREFRONT_STALE_TTL_MS),
+          };
+          responseCache.set(key, entry);
+          if (ttlMs >= STOREFRONT_CACHE_TTL_MS) {
+            writeSessionCache(key, entry);
+          }
+        }
+        return value;
+      } finally {
+        inFlightRequests.delete(key);
+      }
+    })();
+    inFlightRequests.set(key, req);
+    return req;
+  };
+
+  if (cached && cached.staleUntil > now && ttlMs >= STOREFRONT_CACHE_TTL_MS) {
+    void refreshInBackground();
+    return cached.value;
   }
 
-  const request = (async () => {
-    try {
-      const { value, cacheable } = await fetcher();
-      if (cacheable && ttlMs > 0) {
-        responseCache.set(key, { value, expiresAt: Date.now() + ttlMs });
-      }
-      return value;
-    } finally {
-      inFlightRequests.delete(key);
-    }
-  })();
-
-  inFlightRequests.set(key, request);
-  return request;
+  return refreshInBackground();
 }
 
 async function fetchActiveCategoriesRaw(): Promise<RawCategoryRow[]> {
@@ -506,7 +590,7 @@ export const productService = {
           product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
           product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
         `,
-            { count: 'exact' }
+            filters.limit ? undefined : { count: 'exact' }
           )
           .in('status', ['active', 'out_of_stock']);
 
@@ -609,6 +693,10 @@ export const productService = {
         const products = (data || []).map((row) =>
           mapDatabaseToProduct(row, row.product_media || [], row.product_variants || [])
         );
+
+        for (const prod of products) {
+          seedProductCacheEntry(prod);
+        }
 
         return {
           value: { products, total: count ?? products.length },
