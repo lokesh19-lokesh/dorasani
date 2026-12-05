@@ -369,11 +369,22 @@ export const adminService = {
       const cleanColors = colors.map((c, idx) => {
         const rawName = typeof c?.name === 'string' ? c.name.trim() : '';
         const name = rawName || `Color ${idx + 1}`;
+        const colorImages = Array.from(
+          new Set(
+            [
+              ...(Array.isArray(c.images) ? c.images : []),
+              ...(c.image ? [c.image] : []),
+            ]
+              .map((u) => String(u || '').trim())
+              .filter(Boolean)
+          )
+        );
         return {
           id: c.id,
           name,
           hex: (c.hex || '#D2A138').trim() || '#D2A138',
-          image: (c.image || c.images?.[0] || '').trim(),
+          image: colorImages[0] || '',
+          images: colorImages,
           sku: c.sku?.trim() || undefined,
           stock:
             c.stock !== undefined && c.stock !== null && Number.isFinite(Number(c.stock))
@@ -454,10 +465,11 @@ export const adminService = {
           }
         }
 
-        if (c.image) {
+        const resolvedVariantId = variantIdByColorKey.get(colorKey) || null;
+        for (const imgUrl of c.images) {
           colorImageEntries.push({
-            url: c.image,
-            variantId: variantIdByColorKey.get(colorKey) || null,
+            url: imgUrl,
+            variantId: resolvedVariantId,
             colorName: c.name,
           });
         }
@@ -512,17 +524,26 @@ export const adminService = {
         });
       };
 
-      // Map base gallery images (attaching variant_id if URL matches a color's assigned photo)
-      const colorByUrl = new Map<string, { variantId: string | null; colorName: string }>();
+      // Map base gallery images (attaching variant_id(s) if URL matches one or more colors' photos)
+      const colorEntriesByUrl = new Map<
+        string,
+        Array<{ variantId: string | null; colorName: string }>
+      >();
       for (const entry of colorImageEntries) {
-        if (!colorByUrl.has(entry.url)) {
-          colorByUrl.set(entry.url, { variantId: entry.variantId, colorName: entry.colorName });
-        }
+        const list = colorEntriesByUrl.get(entry.url) || [];
+        list.push({ variantId: entry.variantId, colorName: entry.colorName });
+        colorEntriesByUrl.set(entry.url, list);
       }
 
       for (const url of cleanBaseImages) {
-        const matched = colorByUrl.get(url);
-        pushRow(url, matched?.variantId || null, matched?.colorName);
+        const matches = colorEntriesByUrl.get(url);
+        if (matches && matches.length > 0) {
+          for (const matched of matches) {
+            pushRow(url, matched.variantId, matched.colorName);
+          }
+        } else {
+          pushRow(url, null);
+        }
       }
 
       // Ensure every color-assigned photo is saved in product_media linked to its variant_id

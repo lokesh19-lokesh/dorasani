@@ -513,6 +513,17 @@ interface ProductColorDraft {
   name: string;
   hex: string;
   image: string;
+  images: string[];
+}
+
+function normalizeColorImages(images?: string[], primary?: string): string[] {
+  return Array.from(
+    new Set(
+      [...(Array.isArray(images) ? images : []), ...(primary ? [primary] : [])]
+        .map((u) => String(u || '').trim())
+        .filter(Boolean)
+    )
+  );
 }
 
 export interface ProductSizeDraft {
@@ -1452,16 +1463,15 @@ export const AdminDashboardPage: React.FC = () => {
         : {};
     setEditingProductSpecs(existingSpecs);
 
-    const specColorsMap = new Map<string, { hex: string; image: string }>();
+    const specColorsMap = new Map<string, { hex: string; image: string; images: string[] }>();
     if (Array.isArray(existingSpecs.colors)) {
       for (const sc of existingSpecs.colors) {
         if (sc && typeof sc.name === 'string' && sc.name.trim()) {
+          const scImgs = normalizeColorImages(sc.images, sc.image);
           specColorsMap.set(sc.name.trim().toLowerCase(), {
             hex: typeof sc.hex === 'string' && sc.hex.trim() ? sc.hex.trim() : '#D2A138',
-            image:
-              (typeof sc.image === 'string' && sc.image.trim()) ||
-              (Array.isArray(sc.images) && typeof sc.images[0] === 'string' ? sc.images[0].trim() : '') ||
-              '',
+            image: scImgs[0] || '',
+            images: scImgs,
           });
         }
       }
@@ -1474,16 +1484,23 @@ export const AdminDashboardPage: React.FC = () => {
       activeVariants.length > 0 && activeVariants.some((v: any) => v.color_name || v.variant_name)
         ? activeVariants.map((v: any, idx: number) => {
             const rawName = String(v.color_name || v.variant_name || '').trim();
-            const matchedMedia = sortedMedia.find((m: any) => m.variant_id && m.variant_id === v.id);
+            const matchedMediaUrls = sortedMedia
+              .filter((m: any) => m.variant_id && m.variant_id === v.id && m.url)
+              .map((m: any) => String(m.url).trim());
             const specMatch = specColorsMap.get(rawName.toLowerCase());
             const hex = v.color_hex || specMatch?.hex || '#D2A138';
             const name = rawName || (specMatch ? rawName : getSuggestedColorName(hex, idx));
             if (name) seenNames.add(name.toLowerCase());
+            const combinedImgs = normalizeColorImages([
+              ...matchedMediaUrls,
+              ...(specMatch?.images || []),
+            ]);
             return {
               id: v.id ? String(v.id) : undefined,
               name: name || getSuggestedColorName(hex, idx),
               hex,
-              image: matchedMedia?.url || specMatch?.image || '',
+              image: combinedImgs[0] || '',
+              images: combinedImgs,
             };
           })
         : []
@@ -1497,15 +1514,12 @@ export const AdminDashboardPage: React.FC = () => {
               typeof sc?.name === 'string' && sc.name.trim()
                 ? sc.name.trim()
                 : getSuggestedColorName(hex, variantDrafts.length + idx);
+            const scImgs = normalizeColorImages(sc?.images, sc?.image);
             return {
               name,
               hex,
-              image:
-                (typeof sc?.image === 'string' && sc.image.trim()) ||
-                (Array.isArray(sc?.images) && typeof sc.images[0] === 'string'
-                  ? sc.images[0].trim()
-                  : '') ||
-                '',
+              image: scImgs[0] || '',
+              images: scImgs,
             };
           })
           .filter((draft: ProductColorDraft) => {
@@ -1518,11 +1532,15 @@ export const AdminDashboardPage: React.FC = () => {
 
     const initialColors: ProductColorDraft[] = [...variantDrafts, ...specDrafts];
 
-    const resolvedColors = initialColors.map((c, i) => ({
-      ...c,
-      name: c.name.trim() || getSuggestedColorName(c.hex, i),
-      image: c.image || (sortedUrls[i] ? sortedUrls[i] : ''),
-    }));
+    const resolvedColors = initialColors.map((c, i) => {
+      const imgs = c.images.length > 0 ? c.images : sortedUrls[i] ? [sortedUrls[i]] : [];
+      return {
+        ...c,
+        name: c.name.trim() || getSuggestedColorName(c.hex, i),
+        image: imgs[0] || '',
+        images: imgs,
+      };
+    });
 
     const rawSizesList: any[] = Array.isArray(existingSpecs.sizeVariants)
       ? existingSpecs.sizeVariants
@@ -1642,19 +1660,23 @@ export const AdminDashboardPage: React.FC = () => {
     const cleanColors = productForm.colors.map((c, idx) => {
       const rawName = c.name.trim();
       const fallbackName = getSuggestedColorName(c.hex, idx);
+      const imgs = normalizeColorImages(c.images, c.image);
       return {
         id: c.id,
         name: rawName || fallbackName,
         hex: (c.hex || '#D2A138').trim() || '#D2A138',
-        image: c.image.trim() || undefined,
+        image: imgs[0] || undefined,
+        images: imgs.length > 0 ? imgs : undefined,
       };
     });
 
     // Ensure all color-assigned photos are also included in the product's image list
     const allImages = [...parsedImages];
     for (const c of cleanColors) {
-      if (c.image && !allImages.includes(c.image)) {
-        allImages.push(c.image);
+      for (const imgUrl of c.images || []) {
+        if (imgUrl && !allImages.includes(imgUrl)) {
+          allImages.push(imgUrl);
+        }
       }
     }
 
@@ -1672,7 +1694,9 @@ export const AdminDashboardPage: React.FC = () => {
       nextSpecs.colors = cleanColors.map((c) => ({
         name: c.name,
         hex: c.hex,
-        ...(c.image ? { image: c.image, images: [c.image] } : {}),
+        ...(c.images && c.images.length > 0
+          ? { image: c.images[0], images: c.images }
+          : {}),
       }));
     } else {
       delete nextSpecs.colors;
@@ -9208,7 +9232,7 @@ export const AdminDashboardPage: React.FC = () => {
                   </span>
                 </p>
                 <p className="text-[11px] text-[#4F6355]">
-                  Assign each color its specific saree photo. When customers click a color swatch on the store, the display photo instantly shifts to that color.
+                  Assign one or multiple photos to each color (e.g. folded + open pallu views). When customers click a color swatch on the store, all photos for that color are shown.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -9218,14 +9242,25 @@ export const AdminDashboardPage: React.FC = () => {
                     onClick={() => {
                       setProductForm((prev) => ({
                         ...prev,
-                        colors: prev.colors.map((col, idx) => ({
-                          ...col,
-                          image: parsedModalImages[idx] || col.image || '',
-                        })),
+                        colors: prev.colors.map((col, idx) => {
+                          const existingImgs = normalizeColorImages(col.images, col.image);
+                          const matchedUrl = parsedModalImages[idx];
+                          const nextImgs =
+                            existingImgs.length > 0
+                              ? existingImgs
+                              : matchedUrl
+                              ? [matchedUrl]
+                              : [];
+                          return {
+                            ...col,
+                            image: nextImgs[0] || '',
+                            images: nextImgs,
+                          };
+                        }),
                       }));
                       showToast(`Auto-assigned photos to ${productForm.colors.length} color swatches!`);
                     }}
-                    title="Match Photo 1 to Color 1, Photo 2 to Color 2, etc."
+                    title="Fill unassigned color swatches from uploaded photos"
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#BCD8AA] bg-white hover:bg-[#F3F8F1] text-[11px] font-semibold text-[#1A3B2B] transition-colors"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[#C99632]" />
@@ -9249,12 +9284,14 @@ export const AdminDashboardPage: React.FC = () => {
                       const nextColors = parsedModalImages.map((u, idx) => {
                         const existing = productForm.colors[idx];
                         if (existing) {
-                          return { ...existing, image: existing.image || u };
+                          const imgs = normalizeColorImages(existing.images, existing.image || u);
+                          return { ...existing, image: imgs[0] || '', images: imgs };
                         }
                         return {
                           name: `Color ${idx + 1}`,
                           hex: defaultPalette[idx % defaultPalette.length],
                           image: u,
+                          images: [u],
                         };
                       });
                       setProductForm((prev) => ({
@@ -9285,17 +9322,21 @@ export const AdminDashboardPage: React.FC = () => {
                     ];
                     const nextHex = palette[productForm.colors.length % palette.length];
                     const nextName = getSuggestedColorName(nextHex, productForm.colors.length);
-                    setProductForm((prev) => ({
-                      ...prev,
-                      colors: [
-                        ...prev.colors,
-                        {
-                          name: nextName,
-                          hex: nextHex,
-                          image: parsedModalImages[prev.colors.length] || '',
-                        },
-                      ],
-                    }));
+                    setProductForm((prev) => {
+                      const initialImg = parsedModalImages[prev.colors.length] || '';
+                      return {
+                        ...prev,
+                        colors: [
+                          ...prev.colors,
+                          {
+                            name: nextName,
+                            hex: nextHex,
+                            image: initialImg,
+                            images: initialImg ? [initialImg] : [],
+                          },
+                        ],
+                      };
+                    });
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#285A3C] bg-[#D0E9C0]/50 hover:bg-[#D0E9C0] text-[11px] font-semibold text-[#1A3B2B] transition-colors"
                 >
@@ -9328,6 +9369,7 @@ export const AdminDashboardPage: React.FC = () => {
                         name: getSuggestedColorName(defaultPalette[idx % defaultPalette.length], idx),
                         hex: defaultPalette[idx % defaultPalette.length],
                         image: u,
+                        images: [u],
                       }));
                       setProductForm((prev) => ({ ...prev, colors: nextColors }));
                       showToast(`Created ${nextColors.length} color swatches from uploaded photos!`);
@@ -9344,6 +9386,8 @@ export const AdminDashboardPage: React.FC = () => {
                 {productForm.colors.map((colorRow, cIdx) => {
                   const uploadKey = `product-color-${cIdx}`;
                   const isPickerOpen = activeColorPickerIndex === cIdx;
+                  const colorImgs = normalizeColorImages(colorRow.images, colorRow.image);
+                  const primaryColorImg = colorImgs[0] || '';
                   return (
                     <div
                       key={colorRow.id || `color-row-${cIdx}`}
@@ -9389,34 +9433,29 @@ export const AdminDashboardPage: React.FC = () => {
                               }))
                             }
                             placeholder={getSuggestedColorName(colorRow.hex, cIdx)}
-                            className="w-36 sm:w-44 p-1.5 rounded border border-[#D8C7B5] text-xs font-medium bg-[#FAF5EE]/50 focus:outline-none focus:border-[#285A3C]"
+                            className="w-32 sm:w-40 p-1.5 rounded border border-[#D8C7B5] text-xs font-medium bg-[#FAF5EE]/50 focus:outline-none focus:border-[#285A3C]"
                           />
+                          {colorImgs.length > 0 && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#F3F8F1] text-[#285A3C] border border-[#BCD8AA] shrink-0">
+                              {colorImgs.length} {colorImgs.length === 1 ? 'pic' : 'pics'}
+                            </span>
+                          )}
                         </div>
 
                         {/* Image Preview & URL / Actions */}
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                          {colorRow.image ? (
+                          {primaryColorImg ? (
                             <div className="relative group shrink-0">
                               <img
-                                src={colorRow.image}
+                                src={primaryColorImg}
                                 alt={colorRow.name || `Color ${cIdx + 1}`}
                                 className="w-8 h-10 object-cover object-top rounded border border-[#285A3C] bg-[#FAF5EE]"
                               />
-                              <button
-                                type="button"
-                                title="Remove photo from this color"
-                                onClick={() =>
-                                  setProductForm((prev) => ({
-                                    ...prev,
-                                    colors: prev.colors.map((item, idx) =>
-                                      idx === cIdx ? { ...item, image: '' } : item
-                                    ),
-                                  }))
-                                }
-                                className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] font-bold shadow-xs hover:bg-rose-700"
-                              >
-                                ×
-                              </button>
+                              {colorImgs.length > 1 && (
+                                <span className="absolute -bottom-1 -right-1 px-1 rounded bg-[#285A3C] text-white text-[8px] font-bold shadow-xs">
+                                  +{colorImgs.length - 1}
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <div className="w-8 h-10 rounded border border-dashed border-[#D8C7B5] bg-[#FAF5EE] flex items-center justify-center text-[8px] text-[#8E9B92] text-center leading-none px-0.5 shrink-0">
@@ -9426,20 +9465,30 @@ export const AdminDashboardPage: React.FC = () => {
 
                           <input
                             type="text"
-                            value={colorRow.image}
-                            onChange={(e) =>
+                            value={primaryColorImg}
+                            onChange={(e) => {
+                              const nextPrimary = e.target.value;
                               setProductForm((prev) => ({
                                 ...prev,
-                                colors: prev.colors.map((item, idx) =>
-                                  idx === cIdx ? { ...item, image: e.target.value } : item
-                                ),
-                              }))
-                            }
-                            placeholder="Color photo URL (or pick / upload)"
+                                colors: prev.colors.map((item, idx) => {
+                                  if (idx !== cIdx) return item;
+                                  const rest = normalizeColorImages(item.images, item.image).slice(1);
+                                  const nextImgs = nextPrimary.trim()
+                                    ? Array.from(new Set([nextPrimary.trim(), ...rest]))
+                                    : rest;
+                                  return {
+                                    ...item,
+                                    image: nextPrimary,
+                                    images: nextImgs,
+                                  };
+                                }),
+                              }));
+                            }}
+                            placeholder="Primary photo URL (or pick / upload multiple)"
                             className="flex-1 min-w-0 p-1.5 rounded border border-[#D8C7B5] font-mono text-[11px] bg-[#FAF5EE]/50 focus:outline-none focus:border-[#285A3C]"
                           />
 
-                          {/* Quick Pick from Uploaded photos */}
+                          {/* Quick Multi-Pick from Uploaded photos */}
                           {parsedModalImages.length > 0 && (
                             <button
                               type="button"
@@ -9451,47 +9500,65 @@ export const AdminDashboardPage: React.FC = () => {
                                   ? 'border-[#285A3C] bg-[#285A3C] text-white shadow-2xs'
                                   : 'border-[#BCD8AA] bg-[#F3F8F1] hover:bg-[#D0E9C0] text-[#1A3B2B]'
                               }`}
-                              title="Pick from photos already uploaded for this product"
+                              title="Pick one or more photos from the product gallery for this color"
                             >
                               <ImageIcon className="w-3 h-3" />
-                              <span>{isPickerOpen ? 'Close' : 'Pick Photo'}</span>
+                              <span>{isPickerOpen ? 'Done' : 'Pick Photos'}</span>
                             </button>
                           )}
 
-                          {/* Upload directly for this color */}
+                          {/* Upload one or multiple photos directly for this color */}
                           <label
+                            title="Upload one or more photos directly to this color"
                             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#285A3C] bg-[#D0E9C0]/40 hover:bg-[#D0E9C0] text-[11px] font-semibold text-[#1A3B2B] cursor-pointer shrink-0 transition-colors ${
                               uploadingTarget === uploadKey ? 'opacity-60 pointer-events-none' : ''
                             }`}
                           >
                             <Upload className="w-3 h-3" />
-                            <span>{uploadingTarget === uploadKey ? '...' : 'Upload'}</span>
+                            <span>
+                              {uploadingTarget === uploadKey
+                                ? uploadProgressText || '...'
+                                : 'Upload'}
+                            </span>
                             <input
                               type="file"
+                              multiple
                               accept="image/*,.jpg,.jpeg,.png,.webp,.svg"
                               className="sr-only"
                               disabled={uploadingTarget === uploadKey}
                               onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
+                                const picked = Array.from(e.target.files || []);
+                                if (picked.length === 0) return;
                                 e.target.value = '';
-                                void handleUploadSingleImage(
-                                  file,
+                                void handleUploadMultipleImages(
+                                  picked,
                                   'product-images',
                                   'catalog',
                                   uploadKey,
-                                  (url) =>
+                                  (urls) =>
                                     setProductForm((prev) => {
-                                      const nextColors = prev.colors.map((item, idx) =>
-                                        idx === cIdx ? { ...item, image: url } : item
-                                      );
+                                      const nextColors = prev.colors.map((item, idx) => {
+                                        if (idx !== cIdx) return item;
+                                        const merged = normalizeColorImages([
+                                          ...normalizeColorImages(item.images, item.image),
+                                          ...urls,
+                                        ]);
+                                        return {
+                                          ...item,
+                                          image: merged[0] || '',
+                                          images: merged,
+                                        };
+                                      });
                                       const existing = prev.imagesText
                                         .split(/\r?\n|,/)
                                         .map((s) => s.trim())
                                         .filter(Boolean);
-                                      const nextImages = existing.includes(url)
-                                        ? existing
-                                        : [...existing, url];
+                                      const isOnlyDefault =
+                                        !editingProductId &&
+                                        existing.length === 1 &&
+                                        existing[0] === DEFAULT_PRODUCT_FORM.imagesText;
+                                      const baseList = isOnlyDefault ? [] : existing;
+                                      const nextImages = Array.from(new Set([...baseList, ...urls]));
                                       return {
                                         ...prev,
                                         colors: nextColors,
@@ -9519,12 +9586,106 @@ export const AdminDashboardPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Visual Photo Picker Drawer for this Color */}
+                      {/* Assigned Multi-Photo Strip for this Color */}
+                      {colorImgs.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-[#F3ECE2]">
+                          {colorImgs.map((imgUrl, imgIdx) => (
+                            <div
+                              key={`${cIdx}-assigned-${imgIdx}`}
+                              className={`relative group rounded-md border overflow-hidden bg-[#FAF5EE] shrink-0 ${
+                                imgIdx === 0
+                                  ? 'border-[#285A3C] ring-1 ring-[#285A3C]'
+                                  : 'border-[#D8C7B5]'
+                              }`}
+                            >
+                              <img
+                                src={imgUrl}
+                                alt={`${colorRow.name || `Color ${cIdx + 1}`} view ${imgIdx + 1}`}
+                                className="w-12 h-14 object-cover object-top"
+                              />
+                              <span
+                                className={`absolute top-0.5 left-0.5 px-1 rounded text-[8px] font-bold ${
+                                  imgIdx === 0
+                                    ? 'bg-[#285A3C] text-white'
+                                    : 'bg-black/60 text-white'
+                                }`}
+                              >
+                                {imgIdx === 0 ? 'Cover' : `#${imgIdx + 1}`}
+                              </span>
+                              <button
+                                type="button"
+                                title="Unlink this photo from this color"
+                                onClick={() =>
+                                  setProductForm((prev) => ({
+                                    ...prev,
+                                    colors: prev.colors.map((item, idx) => {
+                                      if (idx !== cIdx) return item;
+                                      const filtered = normalizeColorImages(
+                                        item.images,
+                                        item.image
+                                      ).filter((u) => u !== imgUrl);
+                                      return {
+                                        ...item,
+                                        image: filtered[0] || '',
+                                        images: filtered,
+                                      };
+                                    }),
+                                  }))
+                                }
+                                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] font-bold shadow-xs hover:bg-rose-700"
+                              >
+                                ×
+                              </button>
+                              {imgIdx > 0 && (
+                                <button
+                                  type="button"
+                                  title="Make this the main cover photo for this color"
+                                  onClick={() =>
+                                    setProductForm((prev) => ({
+                                      ...prev,
+                                      colors: prev.colors.map((item, idx) => {
+                                        if (idx !== cIdx) return item;
+                                        const cur = normalizeColorImages(item.images, item.image);
+                                        const reordered = [
+                                          imgUrl,
+                                          ...cur.filter((u) => u !== imgUrl),
+                                        ];
+                                        return {
+                                          ...item,
+                                          image: reordered[0] || '',
+                                          images: reordered,
+                                        };
+                                      }),
+                                    }))
+                                  }
+                                  className="absolute bottom-0 inset-x-0 bg-black/65 hover:bg-[#285A3C] text-white text-[8px] font-semibold text-center py-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                  Set Cover
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          {parsedModalImages.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveColorPickerIndex(isPickerOpen ? null : cIdx)
+                              }
+                              className="h-14 px-2.5 rounded-md border border-dashed border-[#BCD8AA] bg-[#FAF5EE] hover:bg-[#F3F8F1] text-[10px] font-semibold text-[#285A3C] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>{isPickerOpen ? 'Close' : 'Add Pics'}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Visual Multi-Photo Picker Drawer for this Color */}
                       {isPickerOpen && (
                         <div className="rounded-lg border border-[#BCD8AA] bg-[#F7FAF5] p-2.5 space-y-2">
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="font-semibold text-[#1A3B2B]">
-                              Click a photo to assign to &ldquo;{colorRow.name || `Color ${cIdx + 1}`}&rdquo;:
+                              Click photos to select/deselect for &ldquo;{colorRow.name || `Color ${cIdx + 1}`}&rdquo; ({colorImgs.length} selected — #1 is Cover):
                             </span>
                             <button
                               type="button"
@@ -9536,7 +9697,8 @@ export const AdminDashboardPage: React.FC = () => {
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {parsedModalImages.map((u, pIdx) => {
-                              const isCurrent = colorRow.image === u;
+                              const selectedOrder = colorImgs.indexOf(u);
+                              const isSelectedForColor = selectedOrder >= 0;
                               return (
                                 <button
                                   key={`picker-${cIdx}-${pIdx}`}
@@ -9544,17 +9706,22 @@ export const AdminDashboardPage: React.FC = () => {
                                   onClick={() => {
                                     setProductForm((prev) => ({
                                       ...prev,
-                                      colors: prev.colors.map((item, idx) =>
-                                        idx === cIdx ? { ...item, image: u } : item
-                                      ),
+                                      colors: prev.colors.map((item, idx) => {
+                                        if (idx !== cIdx) return item;
+                                        const cur = normalizeColorImages(item.images, item.image);
+                                        const nextImgs = cur.includes(u)
+                                          ? cur.filter((x) => x !== u)
+                                          : [...cur, u];
+                                        return {
+                                          ...item,
+                                          image: nextImgs[0] || '',
+                                          images: nextImgs,
+                                        };
+                                      }),
                                     }));
-                                    setActiveColorPickerIndex(null);
-                                    showToast(
-                                      `Assigned Photo #${pIdx + 1} to "${colorRow.name || `Color ${cIdx + 1}`}"`
-                                    );
                                   }}
                                   className={`relative rounded-lg border-2 overflow-hidden transition-all bg-white cursor-pointer ${
-                                    isCurrent
+                                    isSelectedForColor
                                       ? 'border-[#285A3C] ring-2 ring-[#285A3C]'
                                       : 'border-[#D8C7B5] hover:border-[#285A3C]'
                                   }`}
@@ -9567,9 +9734,9 @@ export const AdminDashboardPage: React.FC = () => {
                                   <span className="absolute top-0.5 left-0.5 px-1 rounded bg-black/60 text-white text-[8px] font-bold">
                                     #{pIdx + 1}
                                   </span>
-                                  {isCurrent && (
+                                  {isSelectedForColor && (
                                     <span className="absolute bottom-0 inset-x-0 bg-[#285A3C] text-white text-[8px] font-bold text-center py-0.5">
-                                      Active
+                                      {selectedOrder === 0 ? '✓ Cover' : `✓ Pic ${selectedOrder + 1}`}
                                     </span>
                                   )}
                                 </button>
@@ -9674,7 +9841,10 @@ export const AdminDashboardPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
                   {parsedModalImages.map((url, idx) => {
                     const isPrimary = idx === 0;
-                    const assignedColor = productForm.colors.find((c) => c.image === url);
+                    const assignedColors = productForm.colors.filter((c) =>
+                      normalizeColorImages(c.images, c.image).includes(url)
+                    );
+                    const primaryAssignedColor = assignedColors[0];
                     return (
                       <div
                         key={`${url}-${idx}`}
@@ -9709,7 +9879,22 @@ export const AdminDashboardPage: React.FC = () => {
                                   .map((s) => s.trim())
                                   .filter(Boolean);
                                 const updated = list.filter((_, i) => i !== idx);
-                                return { ...prev, imagesText: updated.join('\n') };
+                                const nextColors = prev.colors.map((c) => {
+                                  const filteredImgs = normalizeColorImages(
+                                    c.images,
+                                    c.image
+                                  ).filter((u) => u !== url);
+                                  return {
+                                    ...c,
+                                    image: filteredImgs[0] || '',
+                                    images: filteredImgs,
+                                  };
+                                });
+                                return {
+                                  ...prev,
+                                  imagesText: updated.join('\n'),
+                                  colors: nextColors,
+                                };
                               });
                             }}
                             className="absolute top-1 right-1 p-1 rounded-full bg-rose-600 text-white hover:bg-rose-700 shadow-sm opacity-90 hover:opacity-100 transition-opacity"
@@ -9718,13 +9903,15 @@ export const AdminDashboardPage: React.FC = () => {
                           </button>
                         </div>
                         <div className="p-1.5 bg-white text-[10px] space-y-1">
-                          {assignedColor ? (
+                          {assignedColors.length > 0 ? (
                             <div className="flex items-center gap-1 font-semibold text-[#1A3B2B] truncate">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20"
-                                style={{ backgroundColor: assignedColor.hex }}
+                                style={{ backgroundColor: primaryAssignedColor.hex }}
                               />
-                              <span className="truncate">{assignedColor.name || 'Assigned'}</span>
+                              <span className="truncate">
+                                {assignedColors.map((c) => c.name || 'Assigned').join(', ')}
+                              </span>
                             </div>
                           ) : (
                             <div className="text-[#8E9B92] italic truncate">Not linked to color</div>
@@ -9754,26 +9941,63 @@ export const AdminDashboardPage: React.FC = () => {
                               <select
                                 aria-label="Assign to color swatch"
                                 value={
-                                  assignedColor
-                                    ? String(productForm.colors.indexOf(assignedColor))
+                                  primaryAssignedColor
+                                    ? String(productForm.colors.indexOf(primaryAssignedColor))
                                     : ''
                                 }
                                 onChange={(e) => {
-                                  const targetIdx = Number(e.target.value);
+                                  const rawVal = e.target.value;
+                                  if (rawVal === '') {
+                                    setProductForm((prev) => ({
+                                      ...prev,
+                                      colors: prev.colors.map((c) => {
+                                        const filteredImgs = normalizeColorImages(
+                                          c.images,
+                                          c.image
+                                        ).filter((u) => u !== url);
+                                        return {
+                                          ...c,
+                                          image: filteredImgs[0] || '',
+                                          images: filteredImgs,
+                                        };
+                                      }),
+                                    }));
+                                    showToast(`Unlinked Photo #${idx + 1} from colors.`);
+                                    return;
+                                  }
+                                  const targetIdx = Number(rawVal);
                                   if (isNaN(targetIdx) || targetIdx < 0) return;
                                   setProductForm((prev) => ({
                                     ...prev,
-                                    colors: prev.colors.map((c, i) =>
-                                      i === targetIdx ? { ...c, image: url } : c
-                                    ),
+                                    colors: prev.colors.map((c, i) => {
+                                      const curImgs = normalizeColorImages(c.images, c.image);
+                                      if (i === targetIdx) {
+                                        const nextImgs = curImgs.includes(url)
+                                          ? curImgs
+                                          : [...curImgs, url];
+                                        return {
+                                          ...c,
+                                          image: nextImgs[0] || '',
+                                          images: nextImgs,
+                                        };
+                                      }
+                                      const withoutUrl = curImgs.filter((u) => u !== url);
+                                      return {
+                                        ...c,
+                                        image: withoutUrl[0] || '',
+                                        images: withoutUrl,
+                                      };
+                                    }),
                                   }));
                                   showToast(
-                                    `Photo #${idx + 1} assigned to "${productForm.colors[targetIdx]?.name || `Color ${targetIdx + 1}`}"`
+                                    `Photo #${idx + 1} added to "${productForm.colors[targetIdx]?.name || `Color ${targetIdx + 1}`}"`
                                   );
                                 }}
                                 className="text-[9px] p-0.5 rounded border border-[#D8C7B5] bg-white text-[#1A3B2B] max-w-[85px] truncate"
                               >
-                                <option value="">Assign...</option>
+                                <option value="">
+                                  {assignedColors.length > 0 ? 'Unlink' : 'Assign...'}
+                                </option>
                                 {productForm.colors.map((c, cIdx) => (
                                   <option key={`opt-c-${cIdx}`} value={cIdx}>
                                     {c.name || `Color ${cIdx + 1}`}

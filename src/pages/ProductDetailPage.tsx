@@ -294,14 +294,26 @@ export const ProductDetailPage: React.FC = () => {
   const isAvailable = product.inStock && !stockMeta.isOutOfStock;
   const maxAllowedQty = isAvailable ? stockMeta.qty : 0;
 
-  const galleryImages = Array.from(
-    new Set([
-      ...(activeColorVariant?.images || (activeColorVariant?.image ? [activeColorVariant.image] : [])),
-      ...product.images,
-    ])
+  const activeColorImages = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(activeColorVariant?.images) ? activeColorVariant.images : []),
+        ...(activeColorVariant?.image ? [activeColorVariant.image] : []),
+      ].filter(Boolean)
+    )
   );
+  const galleryImages =
+    activeColorImages.length > 0
+      ? activeColorImages
+      : product.images.length > 0
+      ? product.images
+      : [product.primaryImage].filter(Boolean);
+
   const displayedMainImage =
-    selectedImage || activeColorVariant?.image || activeColorVariant?.images?.[0] || product.primaryImage;
+    (galleryImages.includes(selectedImage) ? selectedImage : '') ||
+    activeColorImages[0] ||
+    galleryImages[0] ||
+    product.primaryImage;
 
   const handleSelectColor = (colorVariant: ProductColorVariant) => {
     setSelectedColor(colorVariant.name);
@@ -561,6 +573,11 @@ export const ProductDetailPage: React.FC = () => {
                     aria-hidden="true"
                   />
                   <span>{activeColorVariant.name}</span>
+                  {activeColorImages.length > 1 && (
+                    <span className="text-[10px] font-bold text-[#285A3C] bg-[#F3F8F1] px-1.5 py-0.5 rounded-full border border-[#BCD8AA]">
+                      {activeColorImages.length} photos
+                    </span>
+                  )}
                 </div>
               )}
             </div>
