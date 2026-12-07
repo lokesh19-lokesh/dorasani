@@ -1,7 +1,7 @@
 # DORASANI — Complete Catalog, Heritage & Storefront Dossier
 
 > Canonical Domain: https://dorasanicollections.com/
-> Last Synchronized: 2026-12-05
+> Last Synchronized: 2026-12-07
 
 ## 1. Brand Identity & Regional Presence (GEO)
 - Brand Name: DORASANI ("A Symbol of Tradition" / "Where Heritage Meets Divine Elegance")
@@ -36,39 +36,128 @@
 - **New Arrivals — Latest Loom Editions**: https://dorasanicollections.com/collections/new-arrivals — Freshly arrived Kanjivaram, Tussar, organza, and bridal weaves straight from partner master weaving clusters.
 - **Signature Bestsellers**: https://dorasanicollections.com/collections/bestsellers — Most-loved Kanchipuram bridal sarees, Banarasi silk drapes, bridal lehengas, and festive sets chosen by DORASANI patrons.
 
-## 5. Full Product Catalog Summary (25 Active Items)
+## 5. Full Product Catalog Summary (30 Active Items)
 
 | Product | Category | Price | MRP | Fabric | Craft / Weave | Occasion | Status | URL |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| ANVI-GREEN AND PURPLE | Kids Wear | ₹1,499 | ₹2,699 | Premium Kanjivaram Silk Blend with Soft Inner Lining | Temple Border Kanjivaram Weave | Wedding, Festive & Traditional Celebrations | In Stock | https://dorasanicollections.com/products/anvi-green-and-purple |
+| ANVI-YELLOW and Maroon | Kids Wear | ₹1,499 | ₹2,799 | premium soft silk featuring a kanchipattu style | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/anvi-yellow-and-maroon |
+| KUSHI-PINK | Kids Wear | ₹1,800 | ₹2,500 | banarusi silk | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/kushi-pink |
+| KUSHI-BROWN | Kids Wear | ₹1,099 | ₹1,299 | Pure Mulberry Silk | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/kushi-brown |
+| DIYA-MAROON | Kids Wear | ₹1,999 | ₹2,799 | VINTAGE | KANCHI-BORDER | Wedding & Festive | In Stock | https://dorasanicollections.com/products/diya-MAROON |
+| DIYA-PURPLE | Kids Wear | ₹1,499 | ₹1,799 | VINTAGE PATTU | VINTAGE SILK | Wedding & Festive | In Stock | https://dorasanicollections.com/products/diya-PURPLE |
+| SEMI-GADWAL | Sarees | ₹2,200 | ₹2,800 | Pure Mulberry Silk | POWER LOOM Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/SEMI-GADWAL |
 | Gadwal-100 | Sarees | ₹2,999 | ₹4,999 | Pure Mulberry Silk | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/gadwal-100 |
 | Gadwal Sarees-100 | Sarees | ₹2,999 | ₹4,999 | Pure Mulberry Silk | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/gadwal-sarees-100 |
 | ABC | Sarees | ₹2,999 | ₹4,999 | Pure Mulberry Silk | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/abc |
 | KUSHI-BLUE | Kids Wear | ₹1,099 | ₹1,500 | SOFT BANARUS | POWERLOOM | Wedding & Festive | In Stock | https://dorasanicollections.com/products/kushi-blue |
 | Sico Gadwal Saree-1 | Sarees | ₹2,999 | ₹4,999 | Pure Mulberry Silk | Handloom Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/sico-gadwal-saree-1 |
 | SICO - GADWAL | Sarees | ₹2,699 | ₹3,499 | COTTON SILK MIX | POWERLOOM Temple Border | Wedding & Festive | In Stock | https://dorasanicollections.com/products/sico-gadwal |
-| Chanderi Cotton Saree | Sarees | ₹1,499 | ₹1,999 | Cotton | Handloom Weave | Daily Wear | In Stock | https://dorasanicollections.com/products/chanderi-cotton-saree |
-| Organza Tissue Saree | Sarees | ₹2,499 | ₹3,499 | Organza | Tissue Zari Weave | Party Wear | In Stock | https://dorasanicollections.com/products/organza-tissue-saree |
-| Wedding Lehenga Set | Lehengas | ₹18,999 | ₹25,999 | Silk | Traditional Handloom | Wedding | In Stock | https://dorasanicollections.com/products/wedding-lehenga-set |
-| Designer Lehenga | Lehengas | ₹15,999 | ₹22,999 | Silk | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/designer-lehenga |
-| Pastel Organza Lehenga | Lehengas | ₹12,499 | ₹17,999 | Organza | Traditional Handloom | Party Wear | In Stock | https://dorasanicollections.com/products/pastel-organza-lehenga |
-| Velvet Lehenga Set | Lehengas | ₹19,999 | ₹27,999 | Velvet | Traditional Handloom | Wedding | In Stock | https://dorasanicollections.com/products/velvet-lehenga-set |
-| Tussar Silk Saree | Sarees | ₹2,699 | ₹2,999 | Silk | Tussar Weave | Party Wear | In Stock | https://dorasanicollections.com/products/tussar-silk-saree |
-| Chanderi Kurti Set | Ethnic Wear | ₹1,799 | ₹2,499 | Silk | Traditional Handloom | Daily Wear | In Stock | https://dorasanicollections.com/products/chanderi-kurti-set |
-| Organza Sharara Set | Ethnic Wear | ₹3,499 | ₹4,999 | Organza | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/organza-sharara-set |
 | Silk Salwar Suit Set | Ethnic Wear | ₹2,199 | ₹2,999 | Silk | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/silk-salwar-suit-set |
 | Embroidered Royal Silk Kurti | Kurthis | ₹2,499 | ₹3,499 | Pure Silk | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/embroidered-royal-silk-kurti |
-| Kanjivaram Silk Saree | Sarees | ₹3,499 | ₹4,999 | Silk | Traditional Zari Weaving | Wedding | In Stock | https://dorasanicollections.com/products/kanjivaram-silk-saree |
+| Tussar Silk Saree | Sarees | ₹2,699 | ₹2,999 | Silk | Tussar Weave | Party Wear | In Stock | https://dorasanicollections.com/products/tussar-silk-saree |
 | Traditional Silk Pattu Pavadai | Kids Wear | ₹1,899 | ₹2,799 | Kanchipuram Silk | Traditional Handloom | Festive & Ceremonial | In Stock | https://dorasanicollections.com/products/traditional-kids-pattu-pavadai |
-| Embroidered Anarkali Set | Ethnic Wear | ₹2,499 | ₹3,999 | Georgette | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/embroidered-anarkali-set |
+| Kanjivaram Silk Saree | Sarees | ₹3,499 | ₹4,999 | Silk | Traditional Zari Weaving | Wedding | In Stock | https://dorasanicollections.com/products/kanjivaram-silk-saree |
 | Kanchipuram Bridal Saree | Sarees | ₹5,999 | ₹7,999 | Silk | Kanchipuram Korvai Weave | Wedding | In Stock | https://dorasanicollections.com/products/kanchipuram-bridal-saree |
 | Linen Silk Saree | Sarees | ₹1,999 | ₹2,799 | Cotton | Linen Silk Blend | Daily Wear | In Stock | https://dorasanicollections.com/products/linen-silk-saree |
 | Bridal Silk Lehenga | Lehengas | ₹24,999 | ₹32,999 | Silk | Traditional Handloom | Wedding | In Stock | https://dorasanicollections.com/products/bridal-silk-lehenga |
 | Organza Floral Saree | Sarees | ₹1,799 | ₹2,999 | Organza | Zari Border Woven | Festive | In Stock | https://dorasanicollections.com/products/organza-floral-saree |
 | Banarasi Silk Saree | Sarees | ₹2,999 | ₹2,999 | Silk | Banarasi Kadwa Weave | Wedding | In Stock | https://dorasanicollections.com/products/banarasi-silk-saree |
+| Chanderi Cotton Saree | Sarees | ₹1,499 | ₹1,999 | Cotton | Handloom Weave | Daily Wear | In Stock | https://dorasanicollections.com/products/chanderi-cotton-saree |
+| Organza Tissue Saree | Sarees | ₹2,499 | ₹3,499 | Organza | Tissue Zari Weave | Party Wear | In Stock | https://dorasanicollections.com/products/organza-tissue-saree |
+| Wedding Lehenga Set | Lehengas | ₹18,999 | ₹25,999 | Silk | Traditional Handloom | Wedding | In Stock | https://dorasanicollections.com/products/wedding-lehenga-set |
+| Designer Lehenga | Lehengas | ₹15,999 | ₹22,999 | Silk | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/designer-lehenga |
+| Embroidered Anarkali Set | Ethnic Wear | ₹2,499 | ₹3,999 | Georgette | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/embroidered-anarkali-set |
+| Chanderi Kurti Set | Ethnic Wear | ₹1,799 | ₹2,499 | Silk | Traditional Handloom | Daily Wear | In Stock | https://dorasanicollections.com/products/chanderi-kurti-set |
+| Organza Sharara Set | Ethnic Wear | ₹3,499 | ₹4,999 | Organza | Traditional Handloom | Festive | In Stock | https://dorasanicollections.com/products/organza-sharara-set |
 
 ## 6. Detailed Product Specifications
 
-### 1. Gadwal-100
+### 1. ANVI-GREEN AND PURPLE
+- URL: https://dorasanicollections.com/products/anvi-green-and-purple
+- Category: Kids Wear
+- Price (INR): ₹1,499 (MRP: ₹2,699)
+- SKU: DORKI28
+- Fabric / Material: Premium Kanjivaram Silk Blend with Soft Inner Lining
+- Craft / Weaving Style: Temple Border Kanjivaram Weave
+- Recommended Occasion: Wedding, Festive & Traditional Celebrations
+- Drape Length: Ready-to-Wear Kids Frock
+- Care Instructions: Dry Clean Recommended for Best Fabric Life
+- Availability: In Stock
+
+### 2. ANVI-YELLOW and Maroon
+- URL: https://dorasanicollections.com/products/anvi-yellow-and-maroon
+- Category: Kids Wear
+- Price (INR): ₹1,499 (MRP: ₹2,799)
+- SKU: DORKI27
+- Fabric / Material: premium soft silk featuring a kanchipattu style
+- Craft / Weaving Style: Handloom Temple Border
+- Recommended Occasion: Wedding & Festive
+- Drape Length: 5.5m Saree + 0.8m Blouse Piece
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+
+### 3. KUSHI-PINK
+- URL: https://dorasanicollections.com/products/kushi-pink
+- Category: Kids Wear
+- Price (INR): ₹1,800 (MRP: ₹2,500)
+- SKU: DORKI26
+- Fabric / Material: banarusi silk
+- Craft / Weaving Style: Handloom Temple Border
+- Recommended Occasion: Wedding & Festive
+- Drape Length: 5.5m Saree + 0.8m Blouse Piece
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+
+### 4. KUSHI-BROWN
+- URL: https://dorasanicollections.com/products/kushi-brown
+- Category: Kids Wear
+- Price (INR): ₹1,099 (MRP: ₹1,299)
+- SKU: DOKI23
+- Fabric / Material: Pure Mulberry Silk
+- Craft / Weaving Style: Handloom Temple Border
+- Recommended Occasion: Wedding & Festive
+- Drape Length: 5.5m Saree + 0.8m Blouse Piece
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+
+### 5. DIYA-MAROON
+- URL: https://dorasanicollections.com/products/diya-MAROON
+- Category: Kids Wear
+- Price (INR): ₹1,999 (MRP: ₹2,799)
+- SKU: DORKI24
+- Fabric / Material: VINTAGE
+- Craft / Weaving Style: KANCHI-BORDER
+- Recommended Occasion: Wedding & Festive
+- Drape Length: 5.5m Saree + 0.8m Blouse Piece
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+
+### 6. DIYA-PURPLE
+- URL: https://dorasanicollections.com/products/diya-PURPLE
+- Category: Kids Wear
+- Price (INR): ₹1,499 (MRP: ₹1,799)
+- SKU: DORKI25
+- Fabric / Material: VINTAGE PATTU
+- Craft / Weaving Style: VINTAGE SILK
+- Recommended Occasion: Wedding & Festive
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+
+### 7. SEMI-GADWAL
+- URL: https://dorasanicollections.com/products/SEMI-GADWAL
+- Category: Sarees
+- Price (INR): ₹2,200 (MRP: ₹2,800)
+- SKU: DORSI45
+- Fabric / Material: Pure Mulberry Silk
+- Craft / Weaving Style: POWER LOOM Temple Border
+- Recommended Occasion: Wedding & Festive
+- Drape Length: 5.5m Saree + 0.8m Blouse Piece
+- Blouse Piece Included: Yes (Unstitched matching piece)
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+
+### 8. Gadwal-100
 - URL: https://dorasanicollections.com/products/gadwal-100
 - Category: Sarees
 - Price (INR): ₹2,999 (MRP: ₹4,999)
@@ -81,7 +170,7 @@
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
 
-### 2. Gadwal Sarees-100
+### 9. Gadwal Sarees-100
 - URL: https://dorasanicollections.com/products/gadwal-sarees-100
 - Category: Sarees
 - Price (INR): ₹2,999 (MRP: ₹4,999)
@@ -94,7 +183,7 @@
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
 
-### 3. ABC
+### 10. ABC
 - URL: https://dorasanicollections.com/products/abc
 - Category: Sarees
 - Price (INR): ₹2,999 (MRP: ₹4,999)
@@ -107,7 +196,7 @@
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
 
-### 4. KUSHI-BLUE
+### 11. KUSHI-BLUE
 - URL: https://dorasanicollections.com/products/kushi-blue
 - Category: Kids Wear
 - Price (INR): ₹1,099 (MRP: ₹1,500)
@@ -118,7 +207,7 @@
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
 
-### 5. Sico Gadwal Saree-1
+### 12. Sico Gadwal Saree-1
 - URL: https://dorasanicollections.com/products/sico-gadwal-saree-1
 - Category: Sarees
 - Price (INR): ₹2,999 (MRP: ₹4,999)
@@ -131,7 +220,7 @@
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
 
-### 6. SICO - GADWAL
+### 13. SICO - GADWAL
 - URL: https://dorasanicollections.com/products/sico-gadwal
 - Category: Sarees
 - Price (INR): ₹2,699 (MRP: ₹3,499)
@@ -145,83 +234,31 @@
 - Availability: In Stock
 - Summary: Product Highlights: Fabric: Premium Cotton & Silk Blend Pallu: Beautifully designed rich and elegant contrast pallu. Border: Traditional Kanchipuram-style border that adds a royal touch. Body: All-ov
 
-### 7. Chanderi Cotton Saree
-- URL: https://dorasanicollections.com/products/chanderi-cotton-saree
-- Category: Sarees
-- Price (INR): ₹1,499 (MRP: ₹1,999)
-- SKU: DOR-SAR-CHANDERI
-- Fabric / Material: Cotton
-- Craft / Weaving Style: Handloom Weave
-- Recommended Occasion: Daily Wear
-- Drape Length: 6.3 meters
-- Blouse Piece Included: Yes (Unstitched matching piece)
-- Care Instructions: Hand Wash Gently or Dry Clean
-- Availability: In Stock
-- Summary: Lightweight Chanderi cotton saree with tissue pallu and micro-buttas. An ode to artisanal grace for daytime festivities.
-
-### 8. Organza Tissue Saree
-- URL: https://dorasanicollections.com/products/organza-tissue-saree
-- Category: Sarees
-- Price (INR): ₹2,499 (MRP: ₹3,499)
-- SKU: DOR-SAR-ORGANZA-
-- Fabric / Material: Organza
-- Craft / Weaving Style: Tissue Zari Weave
-- Recommended Occasion: Party Wear
-- Drape Length: 6.3 meters
-- Blouse Piece Included: Yes (Unstitched matching piece)
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: Contemporary glamour meets South Indian royalty in this shimmer organza tissue saree with gold scalloped borders.
-
-### 9. Wedding Lehenga Set
-- URL: https://dorasanicollections.com/products/wedding-lehenga-set
-- Category: Lehengas
-- Price (INR): ₹18,999 (MRP: ₹25,999)
-- SKU: DOR-LEH-WEDDING-
-- Fabric / Material: Silk
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Wedding
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: Spectacular wedding ensemble with flared silhouette, sweetheart neckline choli, and scalloped net dupatta.
-
-### 10. Designer Lehenga
-- URL: https://dorasanicollections.com/products/designer-lehenga
-- Category: Lehengas
-- Price (INR): ₹15,999 (MRP: ₹22,999)
-- SKU: DOR-LEH-DESIGNER
+### 14. Silk Salwar Suit Set
+- URL: https://dorasanicollections.com/products/silk-salwar-suit-set
+- Category: Ethnic Wear
+- Price (INR): ₹2,199 (MRP: ₹2,999)
+- SKU: DOR-ETH-SILK-SAL
 - Fabric / Material: Silk
 - Craft / Weaving Style: Traditional Handloom
 - Recommended Occasion: Festive
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
-- Summary: Golden mustard designer lehenga featuring intricate resham embroidery, sequin highlights, and flared kali cut.
+- Summary: Traditional South silk straight cut suit featuring gold thread embroidery and rich contrast dupatta.
 
-### 11. Pastel Organza Lehenga
-- URL: https://dorasanicollections.com/products/pastel-organza-lehenga
-- Category: Lehengas
-- Price (INR): ₹12,499 (MRP: ₹17,999)
-- SKU: DOR-LEH-PASTEL-O
-- Fabric / Material: Organza
+### 15. Embroidered Royal Silk Kurti
+- URL: https://dorasanicollections.com/products/embroidered-royal-silk-kurti
+- Category: Kurthis
+- Price (INR): ₹2,499 (MRP: ₹3,499)
+- SKU: DOR-KUR-EMBROIDE
+- Fabric / Material: Pure Silk
 - Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Party Wear
+- Recommended Occasion: Festive
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
-- Summary: Pastel organza lehenga with silver threadwork, modern silhouette, and airy volume for romantic evenings.
+- Summary: A regal royal blue silk kurti set featuring intricate golden temple zari embroidery work across the neckline and hem. Paired with a matching rich woven dupatta for festive grace.
 
-### 12. Velvet Lehenga Set
-- URL: https://dorasanicollections.com/products/velvet-lehenga-set
-- Category: Lehengas
-- Price (INR): ₹19,999 (MRP: ₹27,999)
-- SKU: DOR-LEH-VELVET-L
-- Fabric / Material: Velvet
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Wedding
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: Plush micro-velvet lehenga set crafted with royal heritage motifs, crystal detailing, and double dupatta styling.
-
-### 13. Tussar Silk Saree
+### 16. Tussar Silk Saree
 - URL: https://dorasanicollections.com/products/tussar-silk-saree
 - Category: Sarees
 - Price (INR): ₹2,699 (MRP: ₹2,999)
@@ -235,53 +272,17 @@
 - Availability: In Stock
 - Summary: Rich textured Tussar silk in radiant tones, detailed with traditional temple borders and tribal foliage motifs.
 
-### 14. Chanderi Kurti Set
-- URL: https://dorasanicollections.com/products/chanderi-kurti-set
-- Category: Ethnic Wear
-- Price (INR): ₹1,799 (MRP: ₹2,499)
-- SKU: DOR-ETH-CHANDERI
-- Fabric / Material: Silk
+### 17. Traditional Silk Pattu Pavadai
+- URL: https://dorasanicollections.com/products/traditional-kids-pattu-pavadai
+- Category: Kids Wear
+- Price (INR): ₹1,899 (MRP: ₹2,799)
+- SKU: DOR-KID-TRADITIO
+- Fabric / Material: Kanchipuram Silk
 - Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Daily Wear
-- Care Instructions: Gentle Hand Wash
-- Availability: In Stock
-- Summary: Rich emerald green chanderi silk kurti paired with matching tapered trousers and a woven zari dupatta.
-
-### 15. Organza Sharara Set
-- URL: https://dorasanicollections.com/products/organza-sharara-set
-- Category: Ethnic Wear
-- Price (INR): ₹3,499 (MRP: ₹4,999)
-- SKU: DOR-ETH-ORGANZA-
-- Fabric / Material: Organza
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Festive
+- Recommended Occasion: Festive & Ceremonial
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
-- Summary: Delicate floral organza peplum kurta with multi-tiered sharara pants and scallop lace dupatta.
-
-### 16. Silk Salwar Suit Set
-- URL: https://dorasanicollections.com/products/silk-salwar-suit-set
-- Category: Ethnic Wear
-- Price (INR): ₹2,199 (MRP: ₹2,999)
-- SKU: DOR-ETH-SILK-SAL
-- Fabric / Material: Silk
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Festive
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: Traditional South silk straight cut suit featuring gold thread embroidery and rich contrast dupatta.
-
-### 17. Embroidered Royal Silk Kurti
-- URL: https://dorasanicollections.com/products/embroidered-royal-silk-kurti
-- Category: Kurthis
-- Price (INR): ₹2,499 (MRP: ₹3,499)
-- SKU: DOR-KUR-EMBROIDE
-- Fabric / Material: Pure Silk
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Festive
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: A regal royal blue silk kurti set featuring intricate golden temple zari embroidery work across the neckline and hem. Paired with a matching rich woven dupatta for festive grace.
+- Summary: An authentic South Indian pure silk Pattu Pavadai set for young girls, woven with pure zari borders, temple buttas, and radiant royal blue and gold tones.
 
 ### 18. Kanjivaram Silk Saree
 - URL: https://dorasanicollections.com/products/kanjivaram-silk-saree
@@ -297,31 +298,7 @@
 - Availability: In Stock
 - Summary: A timeless Kanjivaram silk saree crafted with intricate zari work and rich traditional motifs. Perfect for weddings, festive occasions and special celebrations. Experience the elegance of authentic South Indian heritage.
 
-### 19. Traditional Silk Pattu Pavadai
-- URL: https://dorasanicollections.com/products/traditional-kids-pattu-pavadai
-- Category: Kids Wear
-- Price (INR): ₹1,899 (MRP: ₹2,799)
-- SKU: DOR-KID-TRADITIO
-- Fabric / Material: Kanchipuram Silk
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Festive & Ceremonial
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: An authentic South Indian pure silk Pattu Pavadai set for young girls, woven with pure zari borders, temple buttas, and radiant royal blue and gold tones.
-
-### 20. Embroidered Anarkali Set
-- URL: https://dorasanicollections.com/products/embroidered-anarkali-set
-- Category: Ethnic Wear
-- Price (INR): ₹2,499 (MRP: ₹3,999)
-- SKU: DOR-ETH-EMBROIDE
-- Fabric / Material: Georgette
-- Craft / Weaving Style: Traditional Handloom
-- Recommended Occasion: Festive
-- Care Instructions: Dry Clean Only
-- Availability: In Stock
-- Summary: Floor-length flared anarkali suit in deep rani pink with ornate neckline embroidery, churidar and organza dupatta.
-
-### 21. Kanchipuram Bridal Saree
+### 19. Kanchipuram Bridal Saree
 - URL: https://dorasanicollections.com/products/kanchipuram-bridal-saree
 - Category: Sarees
 - Price (INR): ₹5,999 (MRP: ₹7,999)
@@ -335,7 +312,7 @@
 - Availability: In Stock
 - Summary: Pure Mulberry silk saree handwoven with heavy gold zari pallu, peacock and chakra emblems. Designed for wedding royalty.
 
-### 22. Linen Silk Saree
+### 20. Linen Silk Saree
 - URL: https://dorasanicollections.com/products/linen-silk-saree
 - Category: Sarees
 - Price (INR): ₹1,999 (MRP: ₹2,799)
@@ -349,7 +326,7 @@
 - Availability: In Stock
 - Summary: Naturally textured organic linen blended with fine mulberry silk for day-long festive comfort and understated majesty.
 
-### 23. Bridal Silk Lehenga
+### 21. Bridal Silk Lehenga
 - URL: https://dorasanicollections.com/products/bridal-silk-lehenga
 - Category: Lehengas
 - Price (INR): ₹24,999 (MRP: ₹32,999)
@@ -361,7 +338,7 @@
 - Availability: In Stock
 - Summary: Heavily embellished bridal silk lehenga featuring antique zardozi work, raw silk cancan flare, and matching dupatta.
 
-### 24. Organza Floral Saree
+### 22. Organza Floral Saree
 - URL: https://dorasanicollections.com/products/organza-floral-saree
 - Category: Sarees
 - Price (INR): ₹1,799 (MRP: ₹2,999)
@@ -375,7 +352,7 @@
 - Availability: In Stock
 - Summary: Delicate organza saree woven with ethereal floral artistry and subtle golden zari border. Light as air, radiant as dawn.
 
-### 25. Banarasi Silk Saree
+### 23. Banarasi Silk Saree
 - URL: https://dorasanicollections.com/products/banarasi-silk-saree
 - Category: Sarees
 - Price (INR): ₹2,999 (MRP: ₹2,999)
@@ -388,6 +365,94 @@
 - Care Instructions: Dry Clean Only
 - Availability: In Stock
 - Summary: Opulent Banarasi silk saree adorned with floral jaal in gold and silver zari. A classic heirloom drape for auspicious beginnings.
+
+### 24. Chanderi Cotton Saree
+- URL: https://dorasanicollections.com/products/chanderi-cotton-saree
+- Category: Sarees
+- Price (INR): ₹1,499 (MRP: ₹1,999)
+- SKU: DOR-SAR-CHANDERI
+- Fabric / Material: Cotton
+- Craft / Weaving Style: Handloom Weave
+- Recommended Occasion: Daily Wear
+- Drape Length: 6.3 meters
+- Blouse Piece Included: Yes (Unstitched matching piece)
+- Care Instructions: Hand Wash Gently or Dry Clean
+- Availability: In Stock
+- Summary: Lightweight Chanderi cotton saree with tissue pallu and micro-buttas. An ode to artisanal grace for daytime festivities.
+
+### 25. Organza Tissue Saree
+- URL: https://dorasanicollections.com/products/organza-tissue-saree
+- Category: Sarees
+- Price (INR): ₹2,499 (MRP: ₹3,499)
+- SKU: DOR-SAR-ORGANZA-
+- Fabric / Material: Organza
+- Craft / Weaving Style: Tissue Zari Weave
+- Recommended Occasion: Party Wear
+- Drape Length: 6.3 meters
+- Blouse Piece Included: Yes (Unstitched matching piece)
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+- Summary: Contemporary glamour meets South Indian royalty in this shimmer organza tissue saree with gold scalloped borders.
+
+### 26. Wedding Lehenga Set
+- URL: https://dorasanicollections.com/products/wedding-lehenga-set
+- Category: Lehengas
+- Price (INR): ₹18,999 (MRP: ₹25,999)
+- SKU: DOR-LEH-WEDDING-
+- Fabric / Material: Silk
+- Craft / Weaving Style: Traditional Handloom
+- Recommended Occasion: Wedding
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+- Summary: Spectacular wedding ensemble with flared silhouette, sweetheart neckline choli, and scalloped net dupatta.
+
+### 27. Designer Lehenga
+- URL: https://dorasanicollections.com/products/designer-lehenga
+- Category: Lehengas
+- Price (INR): ₹15,999 (MRP: ₹22,999)
+- SKU: DOR-LEH-DESIGNER
+- Fabric / Material: Silk
+- Craft / Weaving Style: Traditional Handloom
+- Recommended Occasion: Festive
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+- Summary: Golden mustard designer lehenga featuring intricate resham embroidery, sequin highlights, and flared kali cut.
+
+### 28. Embroidered Anarkali Set
+- URL: https://dorasanicollections.com/products/embroidered-anarkali-set
+- Category: Ethnic Wear
+- Price (INR): ₹2,499 (MRP: ₹3,999)
+- SKU: DOR-ETH-EMBROIDE
+- Fabric / Material: Georgette
+- Craft / Weaving Style: Traditional Handloom
+- Recommended Occasion: Festive
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+- Summary: Floor-length flared anarkali suit in deep rani pink with ornate neckline embroidery, churidar and organza dupatta.
+
+### 29. Chanderi Kurti Set
+- URL: https://dorasanicollections.com/products/chanderi-kurti-set
+- Category: Ethnic Wear
+- Price (INR): ₹1,799 (MRP: ₹2,499)
+- SKU: DOR-ETH-CHANDERI
+- Fabric / Material: Silk
+- Craft / Weaving Style: Traditional Handloom
+- Recommended Occasion: Daily Wear
+- Care Instructions: Gentle Hand Wash
+- Availability: In Stock
+- Summary: Rich emerald green chanderi silk kurti paired with matching tapered trousers and a woven zari dupatta.
+
+### 30. Organza Sharara Set
+- URL: https://dorasanicollections.com/products/organza-sharara-set
+- Category: Ethnic Wear
+- Price (INR): ₹3,499 (MRP: ₹4,999)
+- SKU: DOR-ETH-ORGANZA-
+- Fabric / Material: Organza
+- Craft / Weaving Style: Traditional Handloom
+- Recommended Occasion: Festive
+- Care Instructions: Dry Clean Only
+- Availability: In Stock
+- Summary: Delicate floral organza peplum kurta with multi-tiered sharara pants and scallop lace dupatta.
 
 ## 7. Answer Engine Optimization (AEO) — Key Buyer Questions
 
