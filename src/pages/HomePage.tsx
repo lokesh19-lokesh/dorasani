@@ -595,7 +595,7 @@ export const HomePage: React.FC = () => {
                 Array.from({ length: 4 }).map((_, i) => (
                   <div
                     key={i}
-                    className="rounded-lg border border-[#E8DCCF] bg-white h-56 animate-pulse"
+                    className="rounded-lg border border-[#E8DCCF] bg-white h-72 animate-pulse"
                   />
                 ))
               ) : newArrivals.length > 0 ? (

@@ -66,10 +66,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <div className="group bg-white rounded-lg border border-[#E8DCCF] hover:border-[#D8C7B5] hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden relative h-full">
-      {/* Image Container - Aspect ratio adjusted for sleek proportional fit */}
+      {/* Image Container - Tall portrait aspect ratio + top alignment so model heads never crop */}
       <Link
         to={productDetailUrl}
-        className={`relative block ${imageAspectRatio || (compact ? 'aspect-[16/11]' : 'aspect-[4/3]')} overflow-hidden bg-[#FAF5EE]`}
+        className={`relative block ${imageAspectRatio || (compact ? 'aspect-[3/4]' : 'aspect-[3/4]')} overflow-hidden bg-[#FAF5EE]`}
       >
         <OptimizedPicture
           key={activeImage}
@@ -77,7 +77,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           alt={product.title}
           sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw"
           pictureClassName="block w-full h-full"
-          className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
           loading="lazy"
         />
 
