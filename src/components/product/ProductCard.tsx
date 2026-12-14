@@ -10,6 +10,7 @@ import {
   getProductTypeLabel,
   getStockStatusMeta,
   getProductPriceRange,
+  resolveProductVariantStock,
 } from '../../types';
 import { useStore } from '../../context/StoreContext';
 
@@ -36,14 +37,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     product.productType === 'kids_wear' ||
     /kid/i.test(product.categorySlug) ||
     /kids/i.test(product.category);
+  const initialColor = product.colors[0]?.name || 'Standard';
+  const [activeColor, setActiveColor] = useState<string>(initialColor);
+  const effectiveStock = resolveProductVariantStock(product, activeColor);
   const stockMeta = getStockStatusMeta(
-    product.stock,
+    effectiveStock,
     product.inStock ? 'active' : 'out_of_stock'
   );
   const typeLabel = getProductTypeLabel(product.productType, siteSettings.productTypes);
-
-  const initialColor = product.colors[0]?.name || 'Standard';
-  const [activeColor, setActiveColor] = useState<string>(initialColor);
   const activeImage = getColorImage(product, activeColor) || product.primaryImage;
 
   const productDetailUrl = `/products/${product.slug}${

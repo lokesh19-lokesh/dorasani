@@ -40,6 +40,7 @@ import {
   getColorVariant,
   getProductTypeLabel,
   getStockStatusMeta,
+  resolveProductVariantStock,
   type DelhiveryServiceabilityResult,
   type Product,
   type ProductColorVariant,
@@ -52,9 +53,9 @@ function isLightHexColor(hex: string): boolean {
   const full =
     clean.length === 3
       ? clean
-          .split('')
-          .map((ch) => ch + ch)
-          .join('')
+        .split('')
+        .map((ch) => ch + ch)
+        .join('')
       : clean;
   const r = parseInt(full.slice(0, 2), 16);
   const g = parseInt(full.slice(2, 4), 16);
@@ -227,8 +228,8 @@ export const ProductDetailPage: React.FC = () => {
       colImgs.length > 0
         ? colImgs
         : product.images.length > 0
-        ? product.images
-        : [product.primaryImage].filter(Boolean);
+          ? product.images
+          : [product.primaryImage].filter(Boolean);
     return (list.includes(selectedImage) ? selectedImage : '') || colImgs[0] || list[0] || product.primaryImage;
   }, [product, selectedColor, selectedImage]);
 
@@ -308,8 +309,8 @@ export const ProductDetailPage: React.FC = () => {
   // Size-specific variant lookup & pricing — ONLY for Kids Wear
   const activeSizeVariant = isKidsWear
     ? product.sizeVariants?.find(
-        (s) => s.size.trim().toLowerCase() === selectedSize.trim().toLowerCase()
-      )
+      (s) => s.size.trim().toLowerCase() === selectedSize.trim().toLowerCase()
+    )
     : undefined;
   const kidsChartStyle = inferKidsSizeChartStyle(product);
   const activeKidsChartSpec = KIDS_SIZE_CHARTS[kidsChartStyle];
@@ -324,8 +325,8 @@ export const ProductDetailPage: React.FC = () => {
     isKidsWear && activeSizeVariant?.mrp !== undefined && activeSizeVariant.mrp > 0
       ? activeSizeVariant.mrp
       : product.mrp > 0
-      ? product.mrp
-      : sizeBasePrice;
+        ? product.mrp
+        : sizeBasePrice;
 
   const activePrice = Math.max(0, sizeBasePrice + activePriceAdjustment);
   const activeMrp =
@@ -335,12 +336,7 @@ export const ProductDetailPage: React.FC = () => {
       ? Math.round(((activeMrp - activePrice) / activeMrp) * 100)
       : product.discountPercent;
   const activeSku = activeSizeVariant?.sku || activeColorVariant?.sku || product.sku;
-  const effectiveStock =
-    isKidsWear && activeSizeVariant?.stock !== undefined
-      ? activeSizeVariant.stock
-      : activeColorVariant?.stock !== undefined
-      ? activeColorVariant.stock
-      : product.stock;
+  const effectiveStock = resolveProductVariantStock(product, selectedColor, selectedSize);
   const stockMeta = getStockStatusMeta(
     effectiveStock,
     product.inStock ? 'active' : 'out_of_stock'
@@ -360,8 +356,8 @@ export const ProductDetailPage: React.FC = () => {
     activeColorImages.length > 0
       ? activeColorImages
       : product.images.length > 0
-      ? product.images
-      : [product.primaryImage].filter(Boolean);
+        ? product.images
+        : [product.primaryImage].filter(Boolean);
 
   const displayedMainImage =
     (galleryImages.includes(selectedImage) ? selectedImage : '') ||
@@ -486,7 +482,7 @@ export const ProductDetailPage: React.FC = () => {
           text: product.description,
           url: window.location.href,
         })
-        .catch(() => {});
+        .catch(() => { });
     } else {
       navigator.clipboard.writeText(window.location.href);
       showToast('Link copied to clipboard!');
@@ -588,11 +584,10 @@ export const ProductDetailPage: React.FC = () => {
                   onClick={() => handleSelectImage(img)}
                   aria-label={`View photo ${idx + 1} of ${product.title}`}
                   aria-pressed={displayedMainImage === img}
-                  className={`w-16 h-20 sm:w-20 sm:h-24 rounded-md overflow-hidden border-2 transition-all shrink-0 bg-[#FAF5EE] ${
-                    displayedMainImage === img
-                      ? 'border-[#285A3C] shadow-sm'
-                      : 'border-[#BCD8AA] hover:border-[#285A3C]/60'
-                  }`}
+                  className={`w-16 h-20 sm:w-20 sm:h-24 rounded-md overflow-hidden border-2 transition-all shrink-0 bg-[#FAF5EE] ${displayedMainImage === img
+                    ? 'border-[#285A3C] shadow-sm'
+                    : 'border-[#BCD8AA] hover:border-[#285A3C]/60'
+                    }`}
                 >
                   <OptimizedPicture
                     src={img}
@@ -628,9 +623,8 @@ export const ProductDetailPage: React.FC = () => {
                 onLoad={() => setMainImageLoaded(true)}
                 onError={() => setMainImageLoaded(true)}
                 pictureClassName="w-full h-full block relative z-[1]"
-                className={`w-full h-full object-cover object-top transition-all duration-500 group-hover:scale-105 ${
-                  mainImageLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
+                className={`w-full h-full object-cover object-top transition-all duration-500 group-hover:scale-105 ${mainImageLoaded ? 'opacity-100' : 'opacity-0'
+                  }`}
               />
               {product.colors.length > 1 && activeColorVariant && (() => {
                 const badgeSwatchImg = getColorSwatchImage(product, activeColorVariant);
@@ -694,11 +688,10 @@ export const ProductDetailPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleWishlist(product)}
-                    className={`p-2 rounded-full border transition-all ${
-                      isWishlisted
-                        ? 'bg-white border-[#BCD8AA] text-[#18482C] shadow-sm'
-                        : 'border-[#BCD8AA] hover:border-[#18482C] hover:text-[#0D2818] text-[#18482C]'
-                    }`}
+                    className={`p-2 rounded-full border transition-all ${isWishlisted
+                      ? 'bg-white border-[#BCD8AA] text-[#18482C] shadow-sm'
+                      : 'border-[#BCD8AA] hover:border-[#18482C] hover:text-[#0D2818] text-[#18482C]'
+                      }`}
                     aria-label={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
                     aria-pressed={isWishlisted}
                   >
@@ -721,9 +714,8 @@ export const ProductDetailPage: React.FC = () => {
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star
                           key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < Math.round(product.rating) ? 'fill-current' : 'opacity-30'
-                          }`}
+                          className={`w-3.5 h-3.5 ${i < Math.round(product.rating) ? 'fill-current' : 'opacity-30'
+                            }`}
                         />
                       ))}
                     </div>
@@ -819,16 +811,14 @@ export const ProductDetailPage: React.FC = () => {
                       aria-pressed={isSelected}
                       title={isVariantOut ? `${c.name} (Out of stock)` : c.name}
                       aria-label={`Select color ${c.name}${isVariantOut ? ' (Out of stock)' : ''}`}
-                      className={`group/swatch flex flex-col items-center gap-1 cursor-pointer focus:outline-none ${
-                        isVariantOut ? 'opacity-55' : ''
-                      }`}
+                      className={`group/swatch flex flex-col items-center gap-1 cursor-pointer focus:outline-none ${isVariantOut ? 'opacity-55' : ''
+                        }`}
                     >
                       <span
-                        className={`relative w-12 h-14 sm:w-14 sm:h-[68px] rounded-lg overflow-hidden border-2 transition-all flex items-center justify-center bg-[#FAF5EE] ${
-                          isSelected
-                            ? 'border-[#285A3C] ring-2 ring-[#285A3C]/25 shadow-sm scale-[1.03]'
-                            : 'border-[#D8C7B5] group-hover/swatch:border-[#285A3C]/70'
-                        }`}
+                        className={`relative w-12 h-14 sm:w-14 sm:h-[68px] rounded-lg overflow-hidden border-2 transition-all flex items-center justify-center bg-[#FAF5EE] ${isSelected
+                          ? 'border-[#285A3C] ring-2 ring-[#285A3C]/25 shadow-sm scale-[1.03]'
+                          : 'border-[#D8C7B5] group-hover/swatch:border-[#285A3C]/70'
+                          }`}
                         style={!swatchImg ? { backgroundColor: c.hex } : undefined}
                       >
                         {swatchImg ? (
@@ -863,11 +853,10 @@ export const ProductDetailPage: React.FC = () => {
                         )}
                       </span>
                       <span
-                        className={`max-w-[56px] sm:max-w-[60px] text-[10px] leading-tight truncate text-center ${
-                          isSelected
-                            ? 'font-bold text-[#285A3C]'
-                            : 'font-medium text-[#4F6355] group-hover/swatch:text-[#1A3B2B]'
-                        }`}
+                        className={`max-w-[56px] sm:max-w-[60px] text-[10px] leading-tight truncate text-center ${isSelected
+                          ? 'font-bold text-[#285A3C]'
+                          : 'font-medium text-[#4F6355] group-hover/swatch:text-[#1A3B2B]'
+                          }`}
                       >
                         {c.name}
                       </span>
@@ -879,10 +868,10 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Interactive Size Selector & Dynamic Size Pricing */}
             {product.sizes &&
-            product.sizes.length > 0 &&
-            (product.sizes.length > 1 ||
-              product.sizes[0] !== 'Free Size' ||
-              (product.sizeVariants && product.sizeVariants.length > 0)) ? (
+              product.sizes.length > 0 &&
+              (product.sizes.length > 1 ||
+                product.sizes[0] !== 'Free Size' ||
+                (product.sizeVariants && product.sizeVariants.length > 0)) ? (
               <div className="space-y-2.5 pt-3 border-t border-[#F0E6D8]">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5 font-semibold text-[#1A3B2B]">
@@ -915,8 +904,8 @@ export const ProductDetailPage: React.FC = () => {
                     const isSelected = selectedSize.trim().toLowerCase() === s.trim().toLowerCase();
                     const sizeOpt = isKidsWear
                       ? product.sizeVariants?.find(
-                          (v) => v.size.trim().toLowerCase() === s.trim().toLowerCase()
-                        )
+                        (v) => v.size.trim().toLowerCase() === s.trim().toLowerCase()
+                      )
                       : undefined;
                     const isSizeOut = sizeOpt?.stock !== undefined && sizeOpt.stock <= 0;
                     return (
@@ -926,21 +915,19 @@ export const ProductDetailPage: React.FC = () => {
                         onClick={() => handleSelectSize(s)}
                         disabled={isSizeOut}
                         aria-pressed={isSelected}
-                        className={`group px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all text-left flex flex-col justify-center min-w-[72px] cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#285A3C] text-white border-[#285A3C] shadow-sm scale-102 ring-2 ring-[#285A3C]/20'
-                            : isSizeOut
+                        className={`group px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all text-left flex flex-col justify-center min-w-[72px] cursor-pointer ${isSelected
+                          ? 'bg-[#285A3C] text-white border-[#285A3C] shadow-sm scale-102 ring-2 ring-[#285A3C]/20'
+                          : isSizeOut
                             ? 'bg-[#F5F5F0] text-[#A0A0A0] border-[#E5E5E0] cursor-not-allowed line-through'
                             : 'bg-white text-[#1A3B2B] border-[#D8C7B5] hover:border-[#285A3C] hover:bg-[#FAF5EE]'
-                        }`}
+                          }`}
                         aria-label={`Select size ${s}${isKidsWear && sizeOpt?.price ? ` at ₹${sizeOpt.price}` : ''}`}
                       >
                         <span className="font-bold leading-tight">{s}</span>
                         {isKidsWear && sizeOpt?.price !== undefined && (
                           <span
-                            className={`text-[10px] font-semibold mt-0.5 leading-tight ${
-                              isSelected ? 'text-[#EDE2D4]' : 'text-[#7A1230]'
-                            }`}
+                            className={`text-[10px] font-semibold mt-0.5 leading-tight ${isSelected ? 'text-[#EDE2D4]' : 'text-[#7A1230]'
+                              }`}
                           >
                             ₹{sizeOpt.price.toLocaleString('en-IN')}
                           </span>
@@ -1110,11 +1097,10 @@ export const ProductDetailPage: React.FC = () => {
                 )}
                 {pincodeResult && !pincodeError && (
                   <div
-                    className={`rounded-lg border p-3 text-[11px] space-y-1.5 max-w-sm ${
-                      pincodeResult.serviceable
-                        ? 'bg-[#FAF5EE] border-[#BCD8AA] text-[#1A3B2B]'
-                        : 'bg-rose-50 border-rose-200 text-rose-800'
-                    }`}
+                    className={`rounded-lg border p-3 text-[11px] space-y-1.5 max-w-sm ${pincodeResult.serviceable
+                      ? 'bg-[#FAF5EE] border-[#BCD8AA] text-[#1A3B2B]'
+                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                      }`}
                   >
                     {pincodeResult.serviceable ? (
                       <>
@@ -1145,11 +1131,10 @@ export const ProductDetailPage: React.FC = () => {
                             </span>
                           )}
                           <span
-                            className={`px-2 py-0.5 rounded border font-semibold ${
-                              pincodeResult.cod
-                                ? 'bg-white border-[#D8C7B5] text-[#285A3C]'
-                                : 'bg-stone-100 border-stone-200 text-[#647268]'
-                            }`}
+                            className={`px-2 py-0.5 rounded border font-semibold ${pincodeResult.cod
+                              ? 'bg-white border-[#D8C7B5] text-[#285A3C]'
+                              : 'bg-stone-100 border-stone-200 text-[#647268]'
+                              }`}
                           >
                             {pincodeResult.cod ? 'Cash on Delivery Available' : 'Online Payment (Prepaid)'}
                           </span>
@@ -1225,11 +1210,10 @@ export const ProductDetailPage: React.FC = () => {
                 role="tab"
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`pb-3 relative whitespace-nowrap transition-colors ${
-                  activeTab === tab.id
-                    ? 'text-[#285A3C] font-bold'
-                    : 'text-[#4F6355] hover:text-[#1A3B2B]'
-                }`}
+                className={`pb-3 relative whitespace-nowrap transition-colors ${activeTab === tab.id
+                  ? 'text-[#285A3C] font-bold'
+                  : 'text-[#4F6355] hover:text-[#1A3B2B]'
+                  }`}
               >
                 <span>{tab.label}</span>
                 {activeTab === tab.id && (
@@ -1296,14 +1280,14 @@ export const ProductDetailPage: React.FC = () => {
                     )}
                     {product.length &&
                       (isSaree || !/6\.3\s*m/i.test(product.length)) && (
-                      <div className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-[#285A3C] shrink-0 mt-0.5" aria-hidden="true" />
-                        <div>
-                          <dt className="font-semibold text-[#1A3B2B] inline">Length / Fit:</dt>{' '}
-                          <dd className="inline">{product.length}</dd>
+                        <div className="flex items-start gap-2">
+                          <Check className="w-4 h-4 text-[#285A3C] shrink-0 mt-0.5" aria-hidden="true" />
+                          <div>
+                            <dt className="font-semibold text-[#1A3B2B] inline">Length / Fit:</dt>{' '}
+                            <dd className="inline">{product.length}</dd>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
                     {product.sku && (
                       <div className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-[#285A3C] shrink-0 mt-0.5" aria-hidden="true" />
@@ -1413,11 +1397,10 @@ export const ProductDetailPage: React.FC = () => {
                   <p
                     role="status"
                     aria-live="polite"
-                    className={`p-3 rounded-lg border text-xs font-medium ${
-                      reviewMessage.type === 'success'
-                        ? 'bg-[#D0E9C0]/50 border-[#8EC493] text-[#113520]'
-                        : 'bg-rose-50 border-rose-200 text-rose-700'
-                    }`}
+                    className={`p-3 rounded-lg border text-xs font-medium ${reviewMessage.type === 'success'
+                      ? 'bg-[#D0E9C0]/50 border-[#8EC493] text-[#113520]'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                      }`}
                   >
                     {reviewMessage.text}
                   </p>
@@ -1473,11 +1456,10 @@ export const ProductDetailPage: React.FC = () => {
                         {[5, 4, 3, 2, 1].map((starVal) => (
                           <label
                             key={starVal}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                              reviewRating === starVal
-                                ? 'bg-[#D0E9C0] border-[#285A3C] text-[#113520] font-bold'
-                                : 'bg-white border-[#D8C7B5] text-[#4F6355]'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${reviewRating === starVal
+                              ? 'bg-[#D0E9C0] border-[#285A3C] text-[#113520] font-bold'
+                              : 'bg-white border-[#D8C7B5] text-[#4F6355]'
+                              }`}
                           >
                             <input
                               type="radio"

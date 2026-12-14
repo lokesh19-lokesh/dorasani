@@ -524,6 +524,7 @@ interface ProductColorDraft {
   image: string;
   images: string[];
   swatchImage?: string;
+  stock?: number;
 }
 
 function normalizeColorImages(images?: string[], primary?: string): string[] {
@@ -1504,7 +1505,7 @@ export const AdminDashboardPage: React.FC = () => {
 
     const specColorsMap = new Map<
       string,
-      { hex: string; image: string; images: string[]; swatchImage?: string }
+      { hex: string; image: string; images: string[]; swatchImage?: string; stock?: number }
     >();
     if (Array.isArray(existingSpecs.colors)) {
       for (const sc of existingSpecs.colors) {
@@ -1517,6 +1518,10 @@ export const AdminDashboardPage: React.FC = () => {
             swatchImage:
               typeof sc.swatchImage === 'string' && sc.swatchImage.trim()
                 ? sc.swatchImage.trim()
+                : undefined,
+            stock:
+              sc.stock !== undefined && sc.stock !== null && Number.isFinite(Number(sc.stock))
+                ? Math.max(0, Math.round(Number(sc.stock)))
                 : undefined,
           });
         }
@@ -1541,6 +1546,12 @@ export const AdminDashboardPage: React.FC = () => {
             ...matchedMediaUrls,
             ...(specMatch?.images || []),
           ]);
+          const parsedVariantStock =
+            v.stock_quantity !== null &&
+            v.stock_quantity !== undefined &&
+            Number.isFinite(Number(v.stock_quantity))
+              ? Math.max(0, Math.round(Number(v.stock_quantity)))
+              : specMatch?.stock;
           return {
             id: v.id ? String(v.id) : undefined,
             name: name || getSuggestedColorName(hex, idx),
@@ -1548,6 +1559,7 @@ export const AdminDashboardPage: React.FC = () => {
             image: combinedImgs[0] || '',
             images: combinedImgs,
             swatchImage: specMatch?.swatchImage || '',
+            stock: parsedVariantStock,
           };
         })
         : []
@@ -1571,6 +1583,10 @@ export const AdminDashboardPage: React.FC = () => {
               typeof sc?.swatchImage === 'string' && sc.swatchImage.trim()
                 ? sc.swatchImage.trim()
                 : '',
+            stock:
+              sc?.stock !== undefined && sc?.stock !== null && Number.isFinite(Number(sc.stock))
+                ? Math.max(0, Math.round(Number(sc.stock)))
+                : undefined,
           };
         })
         .filter((draft: ProductColorDraft) => {
@@ -1718,6 +1734,10 @@ export const AdminDashboardPage: React.FC = () => {
       const fallbackName = getSuggestedColorName(c.hex, idx);
       const imgs = normalizeColorImages(c.images, c.image);
       const customSwatch = (c.swatchImage || '').trim();
+      const parsedStock =
+        c.stock !== undefined && c.stock !== null && Number.isFinite(Number(c.stock))
+          ? Math.max(0, Math.round(Number(c.stock)))
+          : undefined;
       return {
         id: c.id,
         name: rawName || fallbackName,
@@ -1725,6 +1745,7 @@ export const AdminDashboardPage: React.FC = () => {
         image: imgs[0] || customSwatch || undefined,
         images: imgs.length > 0 ? imgs : undefined,
         swatchImage: customSwatch || undefined,
+        stock: parsedStock,
       };
     });
 
@@ -1756,6 +1777,7 @@ export const AdminDashboardPage: React.FC = () => {
         name: c.name,
         hex: c.hex,
         ...(c.swatchImage ? { swatchImage: c.swatchImage } : {}),
+        ...(c.stock !== undefined ? { stock: c.stock } : {}),
         ...(c.images && c.images.length > 0
           ? { image: c.images[0], images: c.images }
           : {}),
@@ -1823,10 +1845,21 @@ export const AdminDashboardPage: React.FC = () => {
     const lowestSizeMatch = cleanSizes.find((s) => s.price === effectivePrice);
     const effectiveMrp = lowestSizeMatch ? lowestSizeMatch.mrp : mrp;
 
+    const hasAllColorStocks =
+      cleanColors.length > 0 && cleanColors.every((c) => c.stock !== undefined);
+    const syncedTotalStock = hasAllColorStocks
+      ? cleanColors.reduce((sum, c) => sum + (c.stock ?? 0), 0)
+      : cleanColors.some((c) => c.stock !== undefined)
+      ? Math.max(
+          stock,
+          cleanColors.reduce((sum, c) => sum + (c.stock ?? 0), 0)
+        )
+      : stock;
+
     const finalStatus =
-      stock <= 0 && productForm.status === 'active'
+      syncedTotalStock <= 0 && productForm.status === 'active'
         ? 'out_of_stock'
-        : stock > 0 && productForm.status === 'out_of_stock'
+        : syncedTotalStock > 0 && productForm.status === 'out_of_stock'
           ? 'active'
           : productForm.status;
 
@@ -1839,7 +1872,7 @@ export const AdminDashboardPage: React.FC = () => {
       product_type: productForm.product_type || productTypesList[0]?.value || 'saree',
       price_inr: effectivePrice,
       mrp_inr: effectiveMrp,
-      stock_quantity: stock,
+      stock_quantity: syncedTotalStock,
       status: finalStatus,
       fabric: productForm.fabric.trim() || undefined,
       occasion: productForm.occasion.trim() || undefined,
@@ -4540,7 +4573,11 @@ export const AdminDashboardPage: React.FC = () => {
                                             return (
                                               <span
                                                 key={`${p.id}-col-${idx}`}
-                                                title={col?.name || `Color ${idx + 1}`}
+                                                title={
+                                                  col?.stock !== undefined
+                                                    ? `${col?.name || `Color ${idx + 1}`}: ${col.stock} units`
+                                                    : col?.name || `Color ${idx + 1}`
+                                                }
                                                 className="w-4 h-4 rounded-full overflow-hidden border border-[#D8C7B5] inline-block shrink-0"
                                                 style={
                                                   !thumb
@@ -9468,6 +9505,11 @@ export const AdminDashboardPage: React.FC = () => {
                       {productForm.colors.length} {productForm.colors.length === 1 ? 'color' : 'colors'}
                     </span>
                   )}
+                  {productForm.colors.some((c) => c.stock !== undefined) && (
+                    <span className="text-[10px] bg-[#FAF5EE] text-[#1A3B2B] border border-[#D8C7B5] font-bold px-1.5 py-0.5 rounded-full">
+                      {productForm.colors.reduce((sum, c) => sum + (c.stock ?? 0), 0)} total units
+                    </span>
+                  )}
                 </p>
                 <p className="text-[11px] text-[#4F6355]">
                   Customers see each color&apos;s <strong>Color Pic</strong> (or Cover photo) in place of solid color dots. Upload a dedicated Color Pic or assign one or multiple dress photos per color.
@@ -9668,6 +9710,55 @@ export const AdminDashboardPage: React.FC = () => {
                             placeholder={getSuggestedColorName(colorRow.hex, cIdx)}
                             className="w-28 sm:w-36 p-1.5 rounded border border-[#D8C7B5] text-xs font-medium bg-[#FAF5EE]/50 focus:outline-none focus:border-[#285A3C]"
                           />
+                          <div className="flex items-center gap-1 shrink-0" title="Available units in this color">
+                            <span className="text-[10px] font-semibold text-[#4F6355]">Stock:</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={colorRow.stock ?? ''}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const nextStock =
+                                  raw === '' ? undefined : Math.max(0, Math.round(Number(raw)));
+                                setProductForm((prev) => {
+                                  const nextColors = prev.colors.map((item, idx) =>
+                                    idx === cIdx ? { ...item, stock: nextStock } : item
+                                  );
+                                  const hasAnyStock = nextColors.some((c) => c.stock !== undefined);
+                                  const allHaveStock = nextColors.every((c) => c.stock !== undefined);
+                                  const summed = nextColors.reduce(
+                                    (sum, c) => sum + (c.stock ?? 0),
+                                    0
+                                  );
+                                  const nextTotal = allHaveStock
+                                    ? summed
+                                    : hasAnyStock
+                                    ? summed
+                                    : prev.stock_quantity;
+                                  return {
+                                    ...prev,
+                                    colors: nextColors,
+                                    stock_quantity: nextTotal,
+                                    status:
+                                      nextTotal > 0 && prev.status === 'out_of_stock'
+                                        ? 'active'
+                                        : nextTotal <= 0 && allHaveStock && prev.status === 'active'
+                                        ? 'out_of_stock'
+                                        : prev.status,
+                                  };
+                                });
+                              }}
+                              placeholder="Units"
+                              aria-label={`Stock units for ${colorRow.name || `Color ${cIdx + 1}`}`}
+                              className={`w-16 px-1.5 py-1 rounded border text-xs font-bold text-center focus:outline-none focus:border-[#285A3C] ${
+                                colorRow.stock !== undefined && colorRow.stock <= 0
+                                  ? 'border-rose-300 bg-rose-50 text-rose-700'
+                                  : colorRow.stock !== undefined && colorRow.stock < LOW_STOCK_THRESHOLD
+                                  ? 'border-amber-300 bg-amber-50 text-amber-800'
+                                  : 'border-[#D8C7B5] bg-white text-[#1A3B2B]'
+                              }`}
+                            />
+                          </div>
                           {colorImgs.length > 0 && (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#F3F8F1] text-[#285A3C] border border-[#BCD8AA] shrink-0">
                               {colorImgs.length} {colorImgs.length === 1 ? 'pic' : 'pics'}
@@ -9785,10 +9876,19 @@ export const AdminDashboardPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() =>
-                              setProductForm((prev) => ({
-                                ...prev,
-                                colors: prev.colors.filter((_, idx) => idx !== cIdx),
-                              }))
+                              setProductForm((prev) => {
+                                const remaining = prev.colors.filter((_, idx) => idx !== cIdx);
+                                const hasRemainingStock =
+                                  remaining.length > 0 && remaining.some((c) => c.stock !== undefined);
+                                const nextTotal = hasRemainingStock
+                                  ? remaining.reduce((sum, c) => sum + (c.stock ?? 0), 0)
+                                  : prev.stock_quantity;
+                                return {
+                                  ...prev,
+                                  colors: remaining,
+                                  stock_quantity: nextTotal,
+                                };
+                              })
                             }
                             aria-label={`Remove color ${colorRow.name || cIdx + 1}`}
                             className="p-1.5 rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 shrink-0"

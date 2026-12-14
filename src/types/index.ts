@@ -131,6 +131,43 @@ export function getSizeVariant(
   );
 }
 
+export function resolveProductVariantStock(
+  product: Product | null | undefined,
+  colorName?: string | null,
+  sizeName?: string | null
+): number | undefined {
+  if (!product) return undefined;
+
+  const colorVar = getColorVariant(product, colorName);
+  const colorStock =
+    colorVar &&
+    (!colorName || colorVar.name.trim().toLowerCase() === colorName.trim().toLowerCase())
+      ? colorVar.stock
+      : undefined;
+
+  const isKidsWear =
+    product.categorySlug === 'kids-wear' ||
+    product.productType === 'kids_wear' ||
+    /kid/i.test(product.categorySlug) ||
+    /kids/i.test(product.category) ||
+    /pattu\s*pavadai/i.test(product.title);
+
+  let sizeStock: number | undefined;
+  if (isKidsWear && sizeName) {
+    const sizeVar = getSizeVariant(product, sizeName);
+    if (sizeVar && sizeVar.size.trim().toLowerCase() === sizeName.trim().toLowerCase()) {
+      sizeStock = sizeVar.stock;
+    }
+  }
+
+  if (colorStock !== undefined && sizeStock !== undefined) {
+    return Math.min(colorStock, sizeStock);
+  }
+  if (colorStock !== undefined) return colorStock;
+  if (sizeStock !== undefined) return sizeStock;
+  return product.stock;
+}
+
 export function getProductPriceRange(product: Product | null | undefined): {
   minPrice: number;
   maxPrice: number;

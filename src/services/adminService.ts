@@ -903,8 +903,10 @@ export const adminService = {
         skipBelowBytes: 220 * 1024,
         mimeType: 'image/webp',
       });
-      uploadBody = compressed.blob;
-      contentType = compressed.mimeType;
+      if (compressed.blob.size >= 4096 || file.size <= 20 * 1024) {
+        uploadBody = compressed.blob;
+        contentType = compressed.mimeType;
+      }
     }
 
     const baseName =

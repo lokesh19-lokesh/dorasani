@@ -5,20 +5,45 @@ export interface CompressImageOptions {
   mimeType?: 'image/webp' | 'image/jpeg';
 }
 
-function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
+function loadImageFromBlob(blob: Blob): Promise<{ img: HTMLImageElement; cleanup: () => void }> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(blob);
+    const cleanup = () => URL.revokeObjectURL(objectUrl);
     const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      resolve(img);
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') {
+          await img.decode();
+        }
+      } catch {
+        // decode() can reject on certain valid JPEGs/SVGs in some browsers; onload already succeeded
+      }
+      resolve({ img, cleanup });
     };
     img.onerror = (err) => {
-      URL.revokeObjectURL(objectUrl);
+      cleanup();
       reject(err);
     };
     img.src = objectUrl;
   });
+}
+
+function hasVisiblePixels(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+  try {
+    const cols = 5;
+    const rows = 5;
+    for (let r = 0; r < rows; r++) {
+      const y = Math.min(height - 1, Math.floor(((r + 0.5) / rows) * height));
+      for (let c = 0; c < cols; c++) {
+        const x = Math.min(width - 1, Math.floor(((c + 0.5) / cols) * width));
+        const px = ctx.getImageData(x, y, 1, 1).data;
+        if (px[3] > 0) return true;
+      }
+    }
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -46,12 +71,34 @@ export async function compressImageBlob(
     return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
   }
 
-  try {
-    const img = await loadImageFromBlob(input);
-    const naturalW = img.naturalWidth || img.width;
-    const naturalH = img.naturalHeight || img.height;
+  let bitmap: ImageBitmap | null = null;
+  let cleanupUrl: (() => void) | null = null;
 
-    if (!naturalW || !naturalH) {
+  try {
+    let source: CanvasImageSource | null = null;
+    let naturalW = 0;
+    let naturalH = 0;
+
+    if (typeof createImageBitmap === 'function') {
+      try {
+        bitmap = await createImageBitmap(input);
+        source = bitmap;
+        naturalW = bitmap.width;
+        naturalH = bitmap.height;
+      } catch {
+        bitmap = null;
+      }
+    }
+
+    if (!bitmap) {
+      const loaded = await loadImageFromBlob(input);
+      cleanupUrl = loaded.cleanup;
+      source = loaded.img;
+      naturalW = loaded.img.naturalWidth || loaded.img.width;
+      naturalH = loaded.img.naturalHeight || loaded.img.height;
+    }
+
+    if (!source || !naturalW || !naturalH) {
       return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
     }
 
@@ -72,9 +119,19 @@ export async function compressImageBlob(
       return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
     }
 
+    if (rawType === 'image/jpeg' || rawType === 'image/jpg') {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, targetW, targetH);
+    }
+
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, targetW, targetH);
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+
+    // Guard against un-decoded / blank canvas frames producing an empty transparent image
+    if (!hasVisiblePixels(ctx, targetW, targetH)) {
+      return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
+    }
 
     // Preserve alpha for PNGs only if target format supports it (WebP does; JPEG does not)
     const targetMime =
@@ -85,6 +142,11 @@ export async function compressImageBlob(
     );
 
     if (!encodedBlob || encodedBlob.size === 0) {
+      return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
+    }
+
+    // Safety net: never accept suspiciously tiny blank output when source photo is substantial
+    if (encodedBlob.size < 4096 && input.size > 20 * 1024 && targetW * targetH > 40000) {
       return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
     }
 
@@ -100,5 +162,8 @@ export async function compressImageBlob(
     };
   } catch {
     return { blob: input, mimeType: rawType || 'image/jpeg', compressed: false };
+  } finally {
+    bitmap?.close?.();
+    cleanupUrl?.();
   }
 }

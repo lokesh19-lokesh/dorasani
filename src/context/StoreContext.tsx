@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import {
   DEFAULT_SITE_SETTINGS,
   getColorImage,
+  resolveProductVariantStock,
   type Product,
   type CartItem,
   type WishlistItem,
@@ -533,13 +534,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [hydrateAuthenticatedUser, showToast]);
 
   const addToCart = (product: Product, colorName?: string, quantity: number = 1, sizeName?: string) => {
-    if (!product.inStock || (product.stock !== undefined && product.stock <= 0)) {
-      showToast(`"${product.title}" is currently out of stock.`, 'info');
-      return;
-    }
     const color = colorName || product.colors[0]?.name || 'Standard';
     const size = sizeName || (product.sizes && product.sizes.length === 1 ? product.sizes[0] : (product.sizes?.[0] || 'Free Size'));
-    const maxStock = product.stock && product.stock > 0 ? product.stock : 999;
+    const availableStock = resolveProductVariantStock(product, color, size);
+    if (!product.inStock || (availableStock !== undefined && availableStock <= 0)) {
+      showToast(
+        color && color !== 'Standard'
+          ? `"${product.title}" (${color}) is currently out of stock.`
+          : `"${product.title}" is currently out of stock.`,
+        'info'
+      );
+      return;
+    }
+    const maxStock = availableStock !== undefined && availableStock > 0 ? availableStock : 999;
     const existingItem = cart.find(
       (item) =>
         item.product.id === product.id &&
@@ -548,7 +555,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
     if (existingItem && existingItem.quantity >= maxStock) {
       showToast(
-        `Only ${maxStock} ${maxStock === 1 ? 'unit' : 'units'} of "${product.title}" available in stock.`,
+        `Only ${maxStock} ${maxStock === 1 ? 'unit' : 'units'} of "${product.title}" (${color}) available in stock.`,
         'info'
       );
       return;
@@ -601,15 +608,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!target) return;
 
     if (delta > 0) {
-      if (!target.product.inStock || (target.product.stock !== undefined && target.product.stock <= 0)) {
-        showToast(`"${target.product.title}" is currently out of stock.`, 'info');
+      const availableStock = resolveProductVariantStock(
+        target.product,
+        target.selectedColor,
+        target.selectedSize
+      );
+      if (!target.product.inStock || (availableStock !== undefined && availableStock <= 0)) {
+        showToast(
+          target.selectedColor && target.selectedColor !== 'Standard'
+            ? `"${target.product.title}" (${target.selectedColor}) is currently out of stock.`
+            : `"${target.product.title}" is currently out of stock.`,
+          'info'
+        );
         return;
       }
-      const maxStock =
-        target.product.stock && target.product.stock > 0 ? target.product.stock : 999;
+      const maxStock = availableStock !== undefined && availableStock > 0 ? availableStock : 999;
       if (target.quantity >= maxStock) {
         showToast(
-          `Only ${maxStock} ${maxStock === 1 ? 'unit' : 'units'} of "${target.product.title}" available in stock.`,
+          `Only ${maxStock} ${maxStock === 1 ? 'unit' : 'units'} of "${target.product.title}" (${target.selectedColor}) available in stock.`,
           'info'
         );
         return;
