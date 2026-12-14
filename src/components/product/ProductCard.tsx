@@ -4,7 +4,13 @@ import { ShoppingBag, Star } from 'lucide-react';
 import { WishlistIcon } from '../common/WishlistIcon';
 import { OptimizedPicture } from '../common/OptimizedPicture';
 import type { Product } from '../../types';
-import { getColorImage, getProductTypeLabel, getStockStatusMeta, getProductPriceRange } from '../../types';
+import {
+  getColorImage,
+  getColorSwatchImage,
+  getProductTypeLabel,
+  getStockStatusMeta,
+  getProductPriceRange,
+} from '../../types';
 import { useStore } from '../../context/StoreContext';
 
 interface ProductCardProps {
@@ -154,11 +160,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </p>
           )}
 
-          {/* Color Swatch Dots if product has multiple colors */}
+          {/* Color Picture Swatches if product has multiple colors */}
           {product.colors && product.colors.length > 1 && (
             <div className="flex items-center gap-1.5 mt-1.5 mb-0.5">
               {product.colors.slice(0, 5).map((col, idx) => {
                 const isSelected = activeColor === col.name;
+                const swatchImg = getColorSwatchImage(product, col, idx);
                 return (
                   <button
                     key={`${col.name}-${idx}`}
@@ -171,13 +178,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                       setActiveColor(col.name);
                     }}
                     onMouseEnter={() => setActiveColor(col.name)}
-                    className={`w-3.5 h-3.5 rounded-full border transition-transform cursor-pointer ${
+                    className={`w-5 h-5 rounded-full overflow-hidden border transition-transform cursor-pointer bg-[#FAF5EE] shrink-0 ${
                       isSelected
-                        ? 'ring-1.5 ring-[#285A3C] ring-offset-1 scale-110 border-black/20'
-                        : 'border-black/15 hover:scale-110 opacity-80 hover:opacity-100'
+                        ? 'ring-1.5 ring-[#285A3C] ring-offset-1 scale-110 border-[#285A3C]'
+                        : 'border-[#D8C7B5] hover:scale-110 opacity-85 hover:opacity-100'
                     }`}
-                    style={{ backgroundColor: col.hex }}
-                  />
+                    style={!swatchImg ? { backgroundColor: col.hex } : undefined}
+                  >
+                    {swatchImg && (
+                      <img
+                        src={swatchImg}
+                        alt={col.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    )}
+                  </button>
                 );
               })}
               {product.colors.length > 5 && (

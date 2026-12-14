@@ -386,6 +386,7 @@ export const adminService = {
           hex: (c.hex || '#D2A138').trim() || '#D2A138',
           image: colorImages[0] || '',
           images: colorImages,
+          swatchImage: c.swatchImage?.trim() || undefined,
           sku: c.sku?.trim() || undefined,
           stock:
             c.stock !== undefined && c.stock !== null && Number.isFinite(Number(c.stock))
@@ -407,6 +408,9 @@ export const adminService = {
 
       const existingRows = existingVariants || [];
       const retainedVariantIds = new Set<string>();
+      const usedSkus = new Set<string>(
+        existingRows.map((v) => String(v.sku || '').trim()).filter(Boolean)
+      );
 
       for (let i = 0; i < cleanColors.length; i++) {
         const c = cleanColors[i];
@@ -425,8 +429,17 @@ export const adminService = {
           .replace(/[^A-Z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
           .slice(0, 12);
-        const variantSku =
+        let variantSku =
           c.sku || existingMatch?.sku || `${baseSku}-${colorSlugPart || `C${i + 1}`}`;
+        if (!existingMatch) {
+          let suffix = i + 1;
+          const baseVariantSku = variantSku;
+          while (usedSkus.has(variantSku)) {
+            variantSku = `${baseVariantSku}-${suffix}`;
+            suffix++;
+          }
+          usedSkus.add(variantSku);
+        }
 
         if (existingMatch) {
           retainedVariantIds.add(existingMatch.id);
@@ -467,7 +480,9 @@ export const adminService = {
         }
 
         const resolvedVariantId = variantIdByColorKey.get(colorKey) || null;
-        for (const imgUrl of c.images) {
+        const variantPhotos =
+          c.images.length > 0 ? c.images : c.swatchImage ? [c.swatchImage] : [];
+        for (const imgUrl of variantPhotos) {
           colorImageEntries.push({
             url: imgUrl,
             variantId: resolvedVariantId,

@@ -322,6 +322,7 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
     hex: string;
     image?: string;
     images?: string[];
+    swatchImage?: string;
     sku?: string;
     stock?: number;
     priceAdjustment?: number;
@@ -339,12 +340,17 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
             }
           }
           const uniqueColorImages = Array.from(new Set(explicitImages));
+          const rawSwatch =
+            typeof c.swatchImage === 'string' && c.swatchImage.trim()
+              ? c.swatchImage.trim()
+              : undefined;
           const rawName = typeof c.name === 'string' ? c.name.trim() : '';
           return {
             name: rawName || `Color ${idx + 1}`,
             hex: typeof c.hex === 'string' && c.hex.trim() ? c.hex.trim() : '#D2A138',
             image: uniqueColorImages[0],
             images: uniqueColorImages.length > 0 ? uniqueColorImages : undefined,
+            swatchImage: rawSwatch,
             sku: typeof c.sku === 'string' && c.sku.trim() ? c.sku.trim() : undefined,
             stock:
               c.stock !== undefined && c.stock !== null && Number.isFinite(Number(c.stock))
@@ -402,8 +408,9 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
             id: v.id ? String(v.id) : undefined,
             name,
             hex: v.color_hex || specMatch?.hex || '#D2A138',
-            image: combinedImages[0],
+            image: combinedImages[0] || specMatch?.swatchImage,
             images: combinedImages.length > 0 ? combinedImages : undefined,
+            swatchImage: specMatch?.swatchImage || combinedImages[0],
             sku: v.sku || specMatch?.sku || undefined,
             stock:
               v.stock_quantity !== null && v.stock_quantity !== undefined
@@ -426,19 +433,30 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
       const combinedImages = Array.from(
         new Set([...(c.images || []), ...(c.image ? [c.image] : []), ...altMatchedUrls])
       );
+      const fallbackImg =
+        combinedImages[0] ||
+        c.swatchImage ||
+        (sortedMedia[idx]?.url ? String(sortedMedia[idx].url).trim() : undefined);
       return {
         ...c,
-        image:
-          combinedImages[0] ||
-          (sortedMedia[idx]?.url ? String(sortedMedia[idx].url).trim() : undefined),
+        image: fallbackImg,
         images: combinedImages.length > 0 ? combinedImages : undefined,
+        swatchImage: c.swatchImage || fallbackImg,
       };
     });
 
   let colors: ProductColorVariant[] = [...variantColors, ...remainingSpecColors];
 
   if (colors.length === 0) {
-    colors = [{ name: row.color_description || 'Classic', hex: '#D2A138' }];
+    colors = [
+      {
+        name: row.color_description || 'Classic',
+        hex: '#D2A138',
+        image: baseImages[0],
+        images: baseImages[0] ? [baseImages[0]] : undefined,
+        swatchImage: baseImages[0],
+      },
+    ];
   }
 
   // Deduplicate colors while keeping richer metadata

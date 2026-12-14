@@ -36,6 +36,7 @@ import { buildProductPageGraph } from '../utils/seo';
 import {
   LOW_STOCK_THRESHOLD,
   getColorImage,
+  getColorSwatchImage,
   getColorVariant,
   getProductTypeLabel,
   getStockStatusMeta,
@@ -631,21 +632,33 @@ export const ProductDetailPage: React.FC = () => {
                   mainImageLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
               />
-              {product.colors.length > 1 && activeColorVariant && (
-                <div className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/92 backdrop-blur-xs border border-[#D8C7B5] shadow-sm text-xs font-semibold text-[#1A3B2B]">
-                  <span
-                    className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
-                    style={{ backgroundColor: activeColorVariant.hex }}
-                    aria-hidden="true"
-                  />
-                  <span>{activeColorVariant.name}</span>
-                  {activeColorImages.length > 1 && (
-                    <span className="text-[10px] font-bold text-[#285A3C] bg-[#F3F8F1] px-1.5 py-0.5 rounded-full border border-[#BCD8AA]">
-                      {activeColorImages.length} photos
-                    </span>
-                  )}
-                </div>
-              )}
+              {product.colors.length > 1 && activeColorVariant && (() => {
+                const badgeSwatchImg = getColorSwatchImage(product, activeColorVariant);
+                return (
+                  <div className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/92 backdrop-blur-xs border border-[#D8C7B5] shadow-sm text-xs font-semibold text-[#1A3B2B]">
+                    {badgeSwatchImg ? (
+                      <img
+                        src={badgeSwatchImg}
+                        alt=""
+                        aria-hidden="true"
+                        className="w-4 h-4 rounded-full object-cover object-top border border-[#D8C7B5] shrink-0"
+                      />
+                    ) : (
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                        style={{ backgroundColor: activeColorVariant.hex }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{activeColorVariant.name}</span>
+                    {activeColorImages.length > 1 && (
+                      <span className="text-[10px] font-bold text-[#285A3C] bg-[#F3F8F1] px-1.5 py-0.5 rounded-full border border-[#BCD8AA]">
+                        {activeColorImages.length} photos
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -780,7 +793,7 @@ export const ProductDetailPage: React.FC = () => {
               </div>
             )}
 
-            {/* Color Swatches */}
+            {/* Color Picture Swatches */}
             <div className="space-y-2 pt-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-[#1A3B2B]">
@@ -792,33 +805,72 @@ export const ProductDetailPage: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                {product.colors.map((c) => {
+              <div className="flex flex-wrap items-start gap-2.5">
+                {product.colors.map((c, cIdx) => {
                   const isSelected = selectedColor === c.name;
                   const isLight = isLightHexColor(c.hex);
                   const isVariantOut = c.stock !== undefined && c.stock <= 0;
+                  const swatchImg = getColorSwatchImage(product, c, cIdx);
                   return (
                     <button
-                      key={c.name}
+                      key={`${c.name}-${cIdx}`}
                       type="button"
                       onClick={() => handleSelectColor(c)}
                       aria-pressed={isSelected}
-                      className={`relative w-8 h-8 rounded-full border transition-all flex items-center justify-center cursor-pointer ${
-                        isSelected
-                          ? 'ring-2 ring-[#285A3C] ring-offset-2 scale-110 border-black/20'
-                          : 'border-black/15 hover:scale-105'
-                      } ${isVariantOut ? 'opacity-50' : ''}`}
-                      style={{ backgroundColor: c.hex }}
                       title={isVariantOut ? `${c.name} (Out of stock)` : c.name}
                       aria-label={`Select color ${c.name}${isVariantOut ? ' (Out of stock)' : ''}`}
+                      className={`group/swatch flex flex-col items-center gap-1 cursor-pointer focus:outline-none ${
+                        isVariantOut ? 'opacity-55' : ''
+                      }`}
                     >
-                      {isSelected && (
-                        <Check
-                          className={`w-3.5 h-3.5 ${isLight ? 'text-[#1A3B2B]' : 'text-white'}`}
-                          strokeWidth={3}
-                          aria-hidden="true"
-                        />
-                      )}
+                      <span
+                        className={`relative w-12 h-14 sm:w-14 sm:h-[68px] rounded-lg overflow-hidden border-2 transition-all flex items-center justify-center bg-[#FAF5EE] ${
+                          isSelected
+                            ? 'border-[#285A3C] ring-2 ring-[#285A3C]/25 shadow-sm scale-[1.03]'
+                            : 'border-[#D8C7B5] group-hover/swatch:border-[#285A3C]/70'
+                        }`}
+                        style={!swatchImg ? { backgroundColor: c.hex } : undefined}
+                      >
+                        {swatchImg ? (
+                          <OptimizedPicture
+                            src={swatchImg}
+                            alt={`${product.title} — ${c.name}`}
+                            width={112}
+                            height={136}
+                            sizes="64px"
+                            loading="lazy"
+                            pictureClassName="w-full h-full block"
+                            className="w-full h-full object-cover object-top"
+                          />
+                        ) : (
+                          isSelected && (
+                            <Check
+                              className={`w-4 h-4 ${isLight ? 'text-[#1A3B2B]' : 'text-white'}`}
+                              strokeWidth={3}
+                              aria-hidden="true"
+                            />
+                          )
+                        )}
+                        {swatchImg && isSelected && (
+                          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#285A3C] text-white flex items-center justify-center shadow-xs">
+                            <Check className="w-2.5 h-2.5" strokeWidth={3} aria-hidden="true" />
+                          </span>
+                        )}
+                        {isVariantOut && (
+                          <span className="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[8px] font-bold text-center py-0.5 uppercase tracking-wide">
+                            Sold
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`max-w-[56px] sm:max-w-[60px] text-[10px] leading-tight truncate text-center ${
+                          isSelected
+                            ? 'font-bold text-[#285A3C]'
+                            : 'font-medium text-[#4F6355] group-hover/swatch:text-[#1A3B2B]'
+                        }`}
+                      >
+                        {c.name}
+                      </span>
                     </button>
                   );
                 })}

@@ -12,6 +12,7 @@ export interface ProductColorVariant {
   hex: string;
   image?: string;
   images?: string[];
+  swatchImage?: string;
   sku?: string;
   stock?: number;
   priceAdjustment?: number;
@@ -75,8 +76,8 @@ export function getColorImage(
 ): string {
   if (!product) return '';
   const variant = getColorVariant(product, selectedColor);
-  if (variant?.image || variant?.images?.[0]) {
-    return variant.image || variant.images![0];
+  if (variant?.image || variant?.images?.[0] || variant?.swatchImage) {
+    return variant.image || variant.images?.[0] || variant.swatchImage!;
   }
   if (variant && Array.isArray(product.colors) && Array.isArray(product.images)) {
     const idx = product.colors.findIndex(
@@ -87,6 +88,32 @@ export function getColorImage(
     }
   }
   return product.primaryImage;
+}
+
+export function getColorSwatchImage(
+  product: Product | null | undefined,
+  colorVariant?: ProductColorVariant | null,
+  colorIndex?: number
+): string {
+  if (colorVariant?.swatchImage) return colorVariant.swatchImage;
+  if (colorVariant?.image) return colorVariant.image;
+  if (colorVariant?.images?.[0]) return colorVariant.images[0];
+  if (!product) return '';
+  const idx =
+    typeof colorIndex === 'number'
+      ? colorIndex
+      : colorVariant && Array.isArray(product.colors)
+      ? product.colors.findIndex(
+          (c) => c.name.trim().toLowerCase() === colorVariant.name.trim().toLowerCase()
+        )
+      : -1;
+  if (idx >= 0 && Array.isArray(product.images) && product.images[idx]) {
+    return product.images[idx];
+  }
+  if ((product.colors?.length || 0) <= 1) {
+    return product.primaryImage || '';
+  }
+  return '';
 }
 
 export function getSizeVariant(
