@@ -667,12 +667,56 @@ export const productService = {
         if (filters.minPrice !== undefined) query = query.gte('price_inr', filters.minPrice);
         if (filters.maxPrice !== undefined) query = query.lte('price_inr', filters.maxPrice);
 
+        let searchCleanTerm = '';
         if (filters.search) {
           const cleanSearch = sanitizeFilterTerm(filters.search);
           if (cleanSearch) {
-            query = query.or(
-              `title.ilike.%${cleanSearch}%,subtitle.ilike.%${cleanSearch}%,product_type.ilike.%${cleanSearch}%,fabric.ilike.%${cleanSearch}%,occasion.ilike.%${cleanSearch}%,description.ilike.%${cleanSearch}%`
+            searchCleanTerm = cleanSearch;
+            const hyphenCode = sanitizeFilterTerm(cleanSearch.replace(/\s+/g, '-'));
+            const compactDorMatch = cleanSearch.match(/^dor[\s-]*([a-z0-9-]+)$/i);
+            const normalizedDorCode = compactDorMatch
+              ? sanitizeFilterTerm(`DOR-${compactDorMatch[1].replace(/\s+/g, '-')}`)
+              : '';
+
+            const skuTerms = Array.from(
+              new Set([cleanSearch, hyphenCode, normalizedDorCode].filter(Boolean))
             );
+
+            // Also look up any variant SKUs matching the code query
+            let variantMatchedProductIds: string[] = [];
+            if (cleanSearch.length >= 2) {
+              const skuOr = skuTerms.map((t) => `sku.ilike.%${t}%`).join(',');
+              const { data: varMatches } = await supabase
+                .from('product_variants')
+                .select('product_id')
+                .or(skuOr)
+                .eq('is_active', true)
+                .limit(20);
+              variantMatchedProductIds = Array.from(
+                new Set(
+                  (varMatches || [])
+                    .map((v: any) => v?.product_id)
+                    .filter((id: any): id is string => typeof id === 'string' && Boolean(id))
+                )
+              );
+            }
+
+            const orParts = [
+              ...skuTerms.map((t) => `sku.ilike.%${t}%`),
+              ...skuTerms.map((t) => `slug.ilike.%${t}%`),
+              `title.ilike.%${cleanSearch}%`,
+              `subtitle.ilike.%${cleanSearch}%`,
+              `product_type.ilike.%${cleanSearch}%`,
+              `fabric.ilike.%${cleanSearch}%`,
+              `occasion.ilike.%${cleanSearch}%`,
+              `description.ilike.%${cleanSearch}%`,
+              `specifications->>subCategory.ilike.%${cleanSearch}%`,
+            ];
+            if (variantMatchedProductIds.length > 0) {
+              orParts.push(`id.in.(${variantMatchedProductIds.join(',')})`);
+            }
+
+            query = query.or(orParts.join(','));
           }
         }
 
@@ -690,9 +734,30 @@ export const productService = {
         const { data, count, error } = await query;
         if (error) throw error;
 
-        const products = (data || []).map((row) =>
+        let products = (data || []).map((row) =>
           mapDatabaseToProduct(row, row.product_media || [], row.product_variants || [])
         );
+
+        if (searchCleanTerm && (!filters.sortBy || filters.sortBy === 'featured')) {
+          const qLower = searchCleanTerm.toLowerCase();
+          const qCompact = qLower.replace(/[\s-]+/g, '');
+          const scoreProductMatch = (p: Product): number => {
+            const sku = (p.sku || '').toLowerCase();
+            const skuCompact = sku.replace(/[\s-]+/g, '');
+            if (sku === qLower || (qCompact && skuCompact === qCompact)) return 0;
+            if (sku.startsWith(qLower) || (qCompact && skuCompact.startsWith(qCompact))) return 1;
+            if (sku.includes(qLower) || (qCompact && skuCompact.includes(qCompact))) return 2;
+            const variantHasCode = (p.colors || []).some((c) => {
+              const cs = (c.sku || '').toLowerCase();
+              const csCompact = cs.replace(/[\s-]+/g, '');
+              return cs.includes(qLower) || (qCompact && csCompact.includes(qCompact));
+            });
+            if (variantHasCode) return 2;
+            if ((p.title || '').toLowerCase().includes(qLower)) return 3;
+            return 4;
+          };
+          products = [...products].sort((a, b) => scoreProductMatch(a) - scoreProductMatch(b));
+        }
 
         for (const prod of products) {
           seedProductCacheEntry(prod);

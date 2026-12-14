@@ -66,10 +66,10 @@ export const SearchResultsPage: React.FC = () => {
               <form onSubmit={handleSearch} className="relative flex items-center">
                 <input
                   type="search"
-                  aria-label="Search products"
+                  aria-label="Search products by name or code"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search for sarees, lehengas, silk..."
+                  placeholder="Search by name or product code (e.g. Silk, DOR-322)..."
                   className="w-full bg-white border border-[#D8C7B5] rounded-full py-2.5 pl-10 pr-10 text-sm text-[#1A3B2B] focus:outline-none focus:border-[#285A3C] shadow-xs"
                 />
                 <Search className="w-4 h-4 text-[#4F6355] absolute left-3.5" aria-hidden="true" />
@@ -124,7 +124,7 @@ export const SearchResultsPage: React.FC = () => {
               No products found for "{query}"
             </h2>
             <p className="text-xs text-[#4F6355] mt-1">
-              Try searching for terms like "silk", "organza", "kanchipuram", or "lehenga".
+              Try searching by name (e.g. &quot;silk&quot;, &quot;organza&quot;, &quot;kanchipuram&quot;) or product code (e.g. &quot;DOR-322&quot;).
             </p>
             <Link
               to="/shop"
@@ -136,7 +136,7 @@ export const SearchResultsPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
             {results.map((product) => (
-              <ProductCard key={product.id} product={product} showRating={true} />
+              <ProductCard key={product.id} product={product} showRating={true} showSku={true} />
             ))}
           </div>
         )}

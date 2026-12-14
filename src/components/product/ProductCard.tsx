@@ -10,6 +10,7 @@ import { useStore } from '../../context/StoreContext';
 interface ProductCardProps {
   product: Product;
   showRating?: boolean;
+  showSku?: boolean;
   imageAspectRatio?: string;
   compact?: boolean;
 }
@@ -17,6 +18,7 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   showRating = false,
+  showSku = false,
   imageAspectRatio,
   compact = false,
 }) => {
@@ -145,6 +147,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             {product.title}
           </Link>
+
+          {showSku && product.sku && (
+            <p className="text-[10px] font-mono font-semibold text-[#4F6355] mt-0.5 truncate">
+              Code: {product.sku}
+            </p>
+          )}
 
           {/* Color Swatch Dots if product has multiple colors */}
           {product.colors && product.colors.length > 1 && (

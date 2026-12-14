@@ -1,10 +1,12 @@
-import React, { Suspense, lazy, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingBag, User, Menu, X, ShieldCheck } from 'lucide-react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Search, ShoppingBag, User, Menu, X, ShieldCheck, Loader2 } from 'lucide-react';
 import { WishlistIcon } from './WishlistIcon';
 import { useStore } from '../../context/StoreContext';
 import { getRoleConfig } from '../../utils/rolePermissions';
 import { OptimizedPicture } from './OptimizedPicture';
+import { productService } from '../../services/productService';
+import type { Product } from '../../types';
 
 const MobileDrawer = lazy(() =>
   import('./MobileDrawer').then((m) => ({ default: m.MobileDrawer }))
@@ -16,24 +18,156 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<Product[]>([]);
+  const [searchingLive, setSearchingLive] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [hasOpenedMenu, setHasOpenedMenu] = useState(false);
   const [isSearchExpandedMobile, setIsSearchExpandedMobile] = useState(false);
+  const desktopSearchContainerRef = useRef<HTMLDivElement>(null);
+  const mobileSearchContainerRef = useRef<HTMLDivElement>(null);
 
   const { cartCount, wishlistCount, user } = useStore();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Close dropdown on route change
+  useEffect(() => {
+    setShowDropdown(false);
+    setIsSearchExpandedMobile(false);
+  }, [location.pathname, location.search]);
+
+  // Close dropdown on outside click or Escape
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      const inDesktop = desktopSearchContainerRef.current?.contains(target);
+      const inMobile = mobileSearchContainerRef.current?.contains(target);
+      if (!inDesktop && !inMobile) {
+        setShowDropdown(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowDropdown(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Debounced live product search by Name OR Code (SKU)
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (clean.length < 2) {
+      setSearchResults([]);
+      setSearchingLive(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingLive(true);
+    const timer = window.setTimeout(() => {
+      productService
+        .getProducts({ search: clean, limit: 6 })
+        .then((res) => {
+          if (cancelled) return;
+          setSearchResults(res.products);
+        })
+        .catch(() => {
+          if (!cancelled) setSearchResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchingLive(false);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+    const clean = searchQuery.trim();
+    if (clean) {
+      // If user entered an exact product code match, go directly to the product or search results
+      setShowDropdown(false);
       setIsSearchExpandedMobile(false);
+      navigate(`/search?q=${encodeURIComponent(clean)}`);
     }
+  };
+
+  const renderLiveDropdown = () => {
+    const clean = searchQuery.trim();
+    if (!showDropdown || clean.length < 2) return null;
+
+    return (
+      <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-[#D8C7B5] shadow-xl overflow-hidden z-50">
+        {searchingLive ? (
+          <div className="flex items-center justify-center gap-2 py-4 px-4 text-xs text-[#4F6355]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#285A3C]" />
+            <span>Searching by name &amp; code...</span>
+          </div>
+        ) : searchResults.length === 0 ? (
+          <div className="py-4 px-4 text-center text-xs text-[#647268]">
+            No matches found for &ldquo;<strong className="text-[#1A3B2B]">{clean}</strong>&rdquo;. Try product name or code (e.g. <span className="font-mono font-semibold">DOR-322</span>).
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F3ECE2] max-h-[340px] overflow-y-auto">
+            {searchResults.map((p) => (
+              <Link
+                key={p.id}
+                to={`/products/${p.slug}`}
+                onClick={() => {
+                  setShowDropdown(false);
+                  setIsSearchExpandedMobile(false);
+                }}
+                className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-[#FAF5EE] transition-colors text-left"
+              >
+                <img
+                  src={p.primaryImage}
+                  alt={p.title}
+                  className="w-10 h-12 rounded-md object-cover object-top border border-[#E8DCCF] bg-[#FAF5EE] shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[#1A3B2B] truncate">{p.title}</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    {p.sku && (
+                      <span className="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#F3F8F1] text-[#285A3C] border border-[#BCD8AA]">
+                        {p.sku}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-bold text-[#1A3B2B]">
+                      ₹{p.price.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setShowDropdown(false);
+                setIsSearchExpandedMobile(false);
+                navigate(`/search?q=${encodeURIComponent(clean)}`);
+              }}
+              className="w-full py-2.5 px-4 text-center text-xs font-bold text-[#285A3C] bg-[#FAF5EE]/80 hover:bg-[#D0E9C0]/40 transition-colors cursor-pointer"
+            >
+              View all results for &ldquo;{clean}&rdquo; →
+            </button>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
     <>
-      <header className="bg-transparent transition-all duration-200 relative z-10 w-full overflow-hidden">
+      <header className="bg-transparent transition-all duration-200 relative z-20 w-full">
         {/* Main Balanced Navbar Header */}
         <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-2 sm:py-2.5 relative z-10">
           <div className="flex items-center justify-between gap-4 lg:gap-8">
@@ -69,26 +203,37 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
             </div>
 
             {/* Center: Desktop Search Bar (Generous width, perfectly centered) */}
-            <div className="hidden lg:flex flex-1 max-w-md xl:max-w-lg mx-auto">
+            <div ref={desktopSearchContainerRef} className="hidden lg:flex flex-1 max-w-md xl:max-w-lg mx-auto relative">
               <search className="w-full">
                 <form
                   onSubmit={handleSearchSubmit}
                   className="relative w-full flex items-center"
                 >
                   <label htmlFor="desktop-catalog-search" className="sr-only">
-                    Search sarees, lehengas, kurthis, and silks
+                    Search products by name or code
                   </label>
                   <input
                     id="desktop-catalog-search"
                     type="search"
-                    placeholder="Search sarees, lehengas, kurtis, silks..."
+                    placeholder="Search by name or code (e.g. Silk, DOR-322)..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setShowDropdown(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowDropdown(true);
+                    }}
                     className="w-full bg-white/95 hover:bg-white focus:bg-white border border-[#8ec893] rounded-full py-2 pl-9 pr-4 text-xs text-[#113520] placeholder:text-[#3f654b] focus:outline-none focus:border-[#113520] focus:ring-1 focus:ring-[#113520] transition-all shadow-xs backdrop-blur-xs font-medium"
                   />
-                  <Search className="w-3.5 h-3.5 text-[#18482C] absolute left-3.5 pointer-events-none" aria-hidden="true" />
+                  <button
+                    type="submit"
+                    aria-label="Submit search"
+                    className="absolute left-3 text-[#18482C] hover:text-[#0D2818] cursor-pointer"
+                  >
+                    <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </form>
               </search>
+              {renderLiveDropdown()}
             </div>
 
             {/* Right: Search Toggle (Mobile) and Account, Wishlist, Bag Action Group */}
@@ -211,25 +356,38 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
 
           {/* Mobile Expandable Search Bar */}
           {isSearchExpandedMobile && (
-            <div className="lg:hidden mt-2.5 pt-2.5 border-t border-[#E8DCCF]">
+            <div ref={mobileSearchContainerRef} className="lg:hidden mt-2.5 pt-2.5 border-t border-[#E8DCCF] relative">
               <search>
                 <form onSubmit={handleSearchSubmit} className="relative flex items-center">
                   <label htmlFor="mobile-catalog-search" className="sr-only">
-                    Search for sarees, lehengas, and silks
+                    Search products by name or code
                   </label>
                   <input
                     id="mobile-catalog-search"
                     type="search"
-                    placeholder="Search for sarees, lehengas, silk..."
+                    placeholder="Search by name or code (e.g. DOR-322)..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setShowDropdown(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowDropdown(true);
+                    }}
                     autoFocus
                     className="w-full bg-white border border-[#D8C7B5] rounded-full py-2 pl-9 pr-10 text-sm text-[#18482C] focus:outline-none focus:border-[#18482C]"
                   />
-                  <Search className="w-4 h-4 text-[#647268] absolute left-3.5" aria-hidden="true" />
+                  <button
+                    type="submit"
+                    aria-label="Submit mobile search"
+                    className="absolute left-3.5 text-[#647268]"
+                  >
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                  </button>
                   <button
                     type="button"
-                    onClick={() => setIsSearchExpandedMobile(false)}
+                    onClick={() => {
+                      setIsSearchExpandedMobile(false);
+                      setShowDropdown(false);
+                    }}
                     aria-label="Close search"
                     className="absolute right-3 p-1 text-[#647268]"
                   >
@@ -237,6 +395,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                   </button>
                 </form>
               </search>
+              {renderLiveDropdown()}
             </div>
           )}
         </div>
