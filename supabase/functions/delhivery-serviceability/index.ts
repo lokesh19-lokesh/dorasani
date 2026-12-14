@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin } from '../_shared/supabaseClient.ts';
 import {
   checkPinServiceabilityAndTat,
@@ -11,11 +11,11 @@ import { jsonResponse } from '../_shared/razorpay.ts';
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'GET' && req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
@@ -39,7 +39,7 @@ serve(async (req: Request) => {
 
     const pincode = cleanPincode(rawPincode);
     if (!pincode) {
-      return jsonResponse({ error: 'Please provide a valid 6-digit Indian PIN code.' }, 400);
+      return jsonResponse({ error: 'Please provide a valid 6-digit Indian PIN code.' }, 400, req);
     }
 
     const [config, codSettingRes] = await Promise.all([
@@ -54,48 +54,57 @@ serve(async (req: Request) => {
     const originPincode = cleanPincode(rawOrigin) || config.originPincode || '500067';
 
     if (!config.enabled || !config.token) {
-      return jsonResponse({
-        configured: Boolean(config.token),
-        delhiveryEnabled: config.enabled,
-        fallback: true,
-        pincode,
-        originPincode,
-        serviceable: true,
-        prepaid: true,
-        cod: storeCodEnabled,
-        delhiveryCod: true,
-        storeCodEnabled,
-        pickup: true,
-        isOda: false,
-        city: '',
-        stateCode: '',
-        sortCode: '',
-        remarks: config.enabled
-          ? 'Estimated delivery based on standard dispatch schedule.'
-          : 'Live Delhivery serviceability check is currently disabled.',
-        expressTatDays: 3,
-        standardTatDays: 5,
-        expressEstimatedWindow: '2 – 4 business days',
-        standardEstimatedWindow: '4 – 6 business days',
-      });
+      return jsonResponse(
+        {
+          configured: Boolean(config.token),
+          delhiveryEnabled: config.enabled,
+          fallback: true,
+          pincode,
+          originPincode,
+          serviceable: true,
+          prepaid: true,
+          cod: storeCodEnabled,
+          delhiveryCod: true,
+          storeCodEnabled,
+          pickup: true,
+          isOda: false,
+          city: '',
+          stateCode: '',
+          sortCode: '',
+          remarks: config.enabled
+            ? 'Estimated delivery based on standard dispatch schedule.'
+            : 'Live Delhivery serviceability check is currently disabled.',
+          expressTatDays: 3,
+          standardTatDays: 5,
+          expressEstimatedWindow: '2 – 4 business days',
+          standardEstimatedWindow: '4 – 6 business days',
+        },
+        200,
+        req
+      );
     }
 
     const result = await checkPinServiceabilityAndTat(config, pincode, originPincode);
 
-    return jsonResponse({
-      configured: true,
-      delhiveryEnabled: true,
-      fallback: false,
-      storeCodEnabled,
-      delhiveryCod: result.cod,
-      ...result,
-      cod: Boolean(result.cod && storeCodEnabled),
-    });
-  } catch (err: any) {
+    return jsonResponse(
+      {
+        configured: true,
+        delhiveryEnabled: true,
+        fallback: false,
+        storeCodEnabled,
+        delhiveryCod: result.cod,
+        ...result,
+        cod: Boolean(result.cod && storeCodEnabled),
+      },
+      200,
+      req
+    );
+  } catch (err) {
     console.error('[delhivery-serviceability] Error:', err);
     return jsonResponse(
-      { error: err?.message || 'Unable to verify PIN code serviceability right now.' },
-      502
+      { error: 'Unable to verify PIN code serviceability right now.' },
+      502,
+      req
     );
   }
 });

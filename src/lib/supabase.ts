@@ -21,17 +21,18 @@ export const supabase = isSupabaseConfigured
     })
   : createClient<Database>('https://mock-dorasani.supabase.co', 'mock-anon-key');
 
-if (isSupabaseConfigured) {
-  console.info(
-    '%c[DORASANI]%c Connected to live Supabase backend (%s)',
-    'color: #285A3C; font-weight: bold;',
-    'color: inherit;',
-    supabaseUrl
-  );
-} else {
-  console.info(
-    '%c[DORASANI]%c Running with local fallback. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.',
-    'color: #285A3C; font-weight: bold;',
-    'color: inherit;'
-  );
+if (import.meta.env.DEV) {
+  if (isSupabaseConfigured) {
+    console.info(
+      '%c[DORASANI]%c Connected to live Supabase backend',
+      'color: #285A3C; font-weight: bold;',
+      'color: inherit;'
+    );
+  } else {
+    console.info(
+      '%c[DORASANI]%c Running with local fallback. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.',
+      'color: #285A3C; font-weight: bold;',
+      'color: inherit;'
+    );
+  }
 }

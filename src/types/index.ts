@@ -131,6 +131,29 @@ export function getSizeVariant(
   );
 }
 
+export function resolveCartItemUnitPrice(
+  product: Product | null | undefined,
+  colorName?: string | null,
+  sizeName?: string | null
+): number {
+  if (!product) return 0;
+  let base = Number(product.price || 0);
+  const cleanSize = (sizeName || '').trim();
+  if (cleanSize && cleanSize.toLowerCase() !== 'free size' && Array.isArray(product.sizeVariants) && product.sizeVariants.length > 0) {
+    const sizeVar = product.sizeVariants.find(
+      (s) => s.size.trim().toLowerCase() === cleanSize.toLowerCase()
+    );
+    if (sizeVar && Number.isFinite(sizeVar.price) && sizeVar.price > 0) {
+      base = sizeVar.price;
+    }
+  }
+  const colorVar = getColorVariant(product, colorName);
+  if (colorVar && Number.isFinite(colorVar.priceAdjustment)) {
+    base = Math.max(0, base + Number(colorVar.priceAdjustment || 0));
+  }
+  return base;
+}
+
 export function resolveProductVariantStock(
   product: Product | null | undefined,
   colorName?: string | null,

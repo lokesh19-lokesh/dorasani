@@ -2,7 +2,12 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { X, Trash2, ShoppingBag, ArrowRight, AlertCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { getColorImage, getStockStatusMeta } from '../../types';
+import {
+  getColorImage,
+  getStockStatusMeta,
+  resolveCartItemUnitPrice,
+  resolveProductVariantStock,
+} from '../../types';
 import { OptimizedPicture } from '../common/OptimizedPicture';
 
 interface CartDrawerProps {
@@ -16,10 +21,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
+  const selectedCount = cart.filter((item) => item.selected).length;
   const hasStockIssues = cart.some((item) => {
     if (!item.selected) return false;
+    const resolvedStock = resolveProductVariantStock(
+      item.product,
+      item.selectedColor,
+      item.selectedSize
+    );
     const meta = getStockStatusMeta(
-      item.product.stock,
+      resolvedStock !== undefined ? resolvedStock : item.product.stock,
       item.product.inStock ? 'active' : 'out_of_stock'
     );
     return meta.isOutOfStock || item.quantity > meta.qty;
@@ -78,12 +89,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
             </div>
           ) : (
             cart.map((item) => {
+              const resolvedStock = resolveProductVariantStock(
+                item.product,
+                item.selectedColor,
+                item.selectedSize
+              );
               const stockMeta = getStockStatusMeta(
-                item.product.stock,
+                resolvedStock !== undefined ? resolvedStock : item.product.stock,
                 item.product.inStock ? 'active' : 'out_of_stock'
               );
               const isAvailable = item.product.inStock && !stockMeta.isOutOfStock;
               const exceedsStock = isAvailable && item.quantity > stockMeta.qty;
+              const unitPrice = resolveCartItemUnitPrice(
+                item.product,
+                item.selectedColor,
+                item.selectedSize
+              );
 
               return (
                 <div key={item.id} className="py-3 flex gap-3 sm:gap-4 items-center">
@@ -106,7 +127,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                       )}
                     </p>
                     <p className="text-xs font-bold text-[#1A3B2B] mt-1">
-                      ₹{item.product.price.toLocaleString('en-IN')}
+                      ₹{unitPrice.toLocaleString('en-IN')}
                     </p>
                     {!isAvailable ? (
                       <p className="text-[10px] font-semibold text-rose-700 mt-0.5">
@@ -187,7 +208,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
               >
                 View Cart
               </Link>
-              {hasStockIssues ? (
+              {hasStockIssues || selectedCount === 0 ? (
                 <button
                   type="button"
                   disabled

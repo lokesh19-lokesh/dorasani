@@ -89,13 +89,16 @@ export function loadRazorpayCheckoutScript(): Promise<RazorpayConstructor> {
     );
 
     let timerId: number | undefined;
-
     let targetScript: HTMLScriptElement | null = existingScript;
 
     const cleanup = () => {
       if (timerId !== undefined) {
         window.clearTimeout(timerId);
         timerId = undefined;
+      }
+      if (targetScript) {
+        targetScript.removeEventListener('load', handleLoad);
+        targetScript.removeEventListener('error', handleError);
       }
     };
 
@@ -120,11 +123,36 @@ export function loadRazorpayCheckoutScript(): Promise<RazorpayConstructor> {
       );
     };
 
+    if (existingScript) {
+      if (window.Razorpay) {
+        resolve(window.Razorpay);
+        return;
+      }
+      timerId = window.setTimeout(() => {
+        if (window.Razorpay) {
+          cleanup();
+          resolve(window.Razorpay);
+        } else {
+          cleanup();
+          scriptLoadPromise = null;
+          reject(
+            new Error(
+              'Timed out loading Razorpay Checkout. Please check your connection and try again.'
+            )
+          );
+        }
+      }, 6000);
+      existingScript.addEventListener('load', handleLoad, { once: true });
+      existingScript.addEventListener('error', handleError, { once: true });
+      return;
+    }
+
     timerId = window.setTimeout(() => {
       if (window.Razorpay) {
         cleanup();
         resolve(window.Razorpay);
       } else {
+        cleanup();
         targetScript?.remove();
         scriptLoadPromise = null;
         reject(
@@ -134,12 +162,6 @@ export function loadRazorpayCheckoutScript(): Promise<RazorpayConstructor> {
         );
       }
     }, 6000);
-
-    if (existingScript) {
-      existingScript.addEventListener('load', handleLoad, { once: true });
-      existingScript.addEventListener('error', handleError, { once: true });
-      return;
-    }
 
     const script = document.createElement('script');
     targetScript = script;

@@ -4,9 +4,11 @@ import { Search, X } from 'lucide-react';
 import { ProductCard } from '../components/product/ProductCard';
 import { SeoHead } from '../components/common/SeoHead';
 import { productService } from '../services/productService';
+import { useStore } from '../context/StoreContext';
 import type { Product } from '../types';
 
 export const SearchResultsPage: React.FC = () => {
+  const { catalogVersion } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
   const [searchInput, setSearchInput] = useState(query);
@@ -33,7 +35,7 @@ export const SearchResultsPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [query]);
+  }, [query, catalogVersion]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

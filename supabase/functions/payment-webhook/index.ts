@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin } from '../_shared/supabaseClient.ts';
 import {
   extractPaymentMethodDetails,
@@ -14,28 +14,26 @@ import {
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
     const admin = getSupabaseAdmin();
     const rawBody = await req.text();
     const signature = req.headers.get('x-razorpay-signature') || '';
+    const webhookEventId = (req.headers.get('x-razorpay-event-id') || '').trim();
     const webhookSecret = getRazorpayWebhookSecret();
 
     if (!webhookSecret) {
-      return jsonResponse(
-        { error: 'RAZORPAY_WEBHOOK_SECRET is not configured on the server.' },
-        503
-      );
+      return jsonResponse({ error: 'Webhook secret not configured.' }, 503, req);
     }
 
     if (!signature) {
-      return jsonResponse({ error: 'Missing x-razorpay-signature header.' }, 401);
+      return jsonResponse({ error: 'Missing x-razorpay-signature header.' }, 401, req);
     }
 
     const validSignature = await verifyRazorpayWebhookSignature({
@@ -45,14 +43,29 @@ serve(async (req: Request) => {
     });
 
     if (!validSignature) {
-      return jsonResponse({ error: 'Invalid webhook signature.' }, 401);
+      return jsonResponse({ error: 'Invalid webhook signature.' }, 401, req);
+    }
+
+    if (webhookEventId) {
+      const { data: dupEvent } = await admin
+        .from('payment_events')
+        .select('id')
+        .eq('payload->>__razorpay_event_id', webhookEventId)
+        .limit(1)
+        .maybeSingle();
+      if (dupEvent?.id) {
+        return jsonResponse({ received: true, deduplicated: true, eventId: webhookEventId }, 200, req);
+      }
     }
 
     let event: any = {};
     try {
       event = JSON.parse(rawBody);
     } catch {
-      return jsonResponse({ error: 'Invalid webhook JSON payload.' }, 400);
+      return jsonResponse({ error: 'Invalid webhook JSON payload.' }, 400, req);
+    }
+    if (webhookEventId && event && typeof event === 'object') {
+      event.__razorpay_event_id = webhookEventId;
     }
 
     const eventType = String(event?.event || '');
@@ -148,6 +161,25 @@ serve(async (req: Request) => {
           .select('order_status, payment_method, total_inr')
           .eq('id', orderId)
           .single();
+
+        const expectedPaise = Math.round(Number(currentOrder?.total_inr ?? 0) * 100);
+        if (
+          paymentEntity?.amount &&
+          expectedPaise > 0 &&
+          Number(paymentEntity.amount) < expectedPaise
+        ) {
+          return jsonResponse(
+            { error: 'Captured webhook amount is lower than order total.' },
+            400,
+            req
+          );
+        }
+        if (
+          paymentEntity?.currency &&
+          String(paymentEntity.currency).toUpperCase() !== 'INR'
+        ) {
+          return jsonResponse({ error: 'Captured webhook currency mismatch.' }, 400, req);
+        }
 
         const updateFields: Record<string, unknown> = {
           payment_status: 'paid',
@@ -385,6 +417,6 @@ serve(async (req: Request) => {
     return jsonResponse({ received: true, event: eventType, status: 'ignored' });
   } catch (err: any) {
     console.error('[payment-webhook] Error:', err);
-    return jsonResponse({ error: err?.message || 'Webhook processing failed' }, 500);
+    return jsonResponse({ error: 'Webhook processing failed' }, 500, req);
   }
 });

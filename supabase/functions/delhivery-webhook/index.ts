@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin } from '../_shared/supabaseClient.ts';
 import {
   buildDelhiveryTrackingUrl,
@@ -24,29 +24,36 @@ function constantTimeEquals(a: string, b: string): boolean {
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
     const webhookSecret = (Deno.env.get('DELHIVERY_WEBHOOK_SECRET') || '').trim();
-    if (webhookSecret) {
-      const url = new URL(req.url);
-      const headerSecret = (req.headers.get('x-delhivery-secret') || '').trim();
-      const querySecret = (url.searchParams.get('secret') || '').trim();
-      const provided = headerSecret || querySecret;
+    if (!webhookSecret) {
+      return jsonResponse(
+        { error: 'Delhivery webhook authentication secret is not configured.' },
+        503,
+        req
+      );
+    }
 
-      if (!constantTimeEquals(webhookSecret, provided)) {
-        return jsonResponse({ error: 'Unauthorized Delhivery webhook call.' }, 401);
-      }
+    const headerSecret = (req.headers.get('x-delhivery-secret') || '').trim();
+    const bearerSecret = (req.headers.get('authorization') || '')
+      .replace(/^Bearer\s+/i, '')
+      .trim();
+    const provided = headerSecret || bearerSecret;
+
+    if (!constantTimeEquals(webhookSecret, provided)) {
+      return jsonResponse({ error: 'Unauthorized Delhivery webhook call.' }, 401, req);
     }
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
-      return jsonResponse({ error: 'Invalid webhook JSON payload.' }, 400);
+      return jsonResponse({ error: 'Invalid webhook JSON payload.' }, 400, req);
     }
 
     const shipment =
@@ -60,12 +67,12 @@ serve(async (req: Request) => {
     ).trim();
 
     if (!awb) {
-      return jsonResponse({ error: 'Webhook payload missing AWB / waybill.' }, 400);
+      return jsonResponse({ error: 'Webhook payload missing AWB / waybill.' }, 400, req);
     }
 
     const admin = getSupabaseAdmin();
 
-    // Verify this AWB belongs to an existing Dorasani order/shipment
+    // Verify this AWB strictly matches an already-manifested Dorasani shipment/order
     const { data: existingShipment } = await admin
       .from('shipments')
       .select('id, order_id, history')
@@ -83,23 +90,17 @@ serve(async (req: Request) => {
       matchedOrderId = byTracking?.id || null;
     }
 
-    if (!matchedOrderId && referenceNo) {
-      const cleanRef = referenceNo.replace(/-R\d+$/i, '');
-      const { data: byRef } = await admin
-        .from('orders')
-        .select('id')
-        .eq('order_number', cleanRef)
-        .maybeSingle();
-      matchedOrderId = byRef?.id || null;
-    }
-
     if (!matchedOrderId) {
-      return jsonResponse({
-        received: true,
-        ignored: true,
-        awb,
-        reason: 'No matching Dorasani order found for AWB.',
-      });
+      return jsonResponse(
+        {
+          received: true,
+          ignored: true,
+          awb,
+          reason: 'No matching Dorasani order found for AWB.',
+        },
+        200,
+        req
+      );
     }
 
     const statusObj = shipment?.Status || {};
@@ -192,14 +193,18 @@ serve(async (req: Request) => {
       trackingResult,
     });
 
-    return jsonResponse({
-      received: true,
-      awb,
-      ...syncRes,
-    });
+    return jsonResponse(
+      {
+        received: true,
+        awb,
+        ...syncRes,
+      },
+      200,
+      req
+    );
   } catch (err: any) {
     console.error('[delhivery-webhook] Error:', err);
-    return jsonResponse({ error: err?.message || 'Delhivery webhook processing failed.' }, 500);
+    return jsonResponse({ error: 'Delhivery webhook processing failed.' }, 500, req);
   }
 });
 

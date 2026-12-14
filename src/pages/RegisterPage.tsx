@@ -20,6 +20,7 @@ import { useStore } from '../context/StoreContext';
 import { authService } from '../services/authService';
 import { SeoHead } from '../components/common/SeoHead';
 import { OptimizedPicture } from '../components/common/OptimizedPicture';
+import { sanitizeRedirectPath } from '../utils/urlSanitizer';
 
 export const RegisterPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -40,9 +41,12 @@ export const RegisterPage: React.FC = () => {
 
   useEffect(() => {
     if (!authLoading && user) {
-      if (redirectParam && redirectParam.startsWith('/') && (!redirectParam.startsWith('/admin') || user.isAdmin)) {
-        navigate(redirectParam, { replace: true });
-        return;
+      if (redirectParam) {
+        const safeTarget = sanitizeRedirectPath(redirectParam, '/account');
+        if (!safeTarget.startsWith('/admin') || user.isAdmin) {
+          navigate(safeTarget, { replace: true });
+          return;
+        }
       }
       navigate(user.isAdmin ? '/admin' : '/account', { replace: true });
     }
@@ -51,6 +55,11 @@ export const RegisterPage: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (phone.trim() && phone.replace(/\D/g, '').length < 10) {
+      setErrorMessage('Please enter a valid 10-digit phone number.');
+      return;
+    }
 
     if (!agreeTerms) {
       setErrorMessage('Please agree to the Terms & Conditions and Privacy Policy to continue.');
@@ -70,9 +79,14 @@ export const RegisterPage: React.FC = () => {
         return;
       }
 
-      if (redirectParam && redirectParam.startsWith('/') && (!redirectParam.startsWith('/admin') || result.isAdmin)) {
-        navigate(redirectParam, { replace: true });
-      } else if (result.isAdmin) {
+      if (redirectParam) {
+        const safeTarget = sanitizeRedirectPath(redirectParam, '/account');
+        if (!safeTarget.startsWith('/admin') || result.isAdmin) {
+          navigate(safeTarget, { replace: true });
+          return;
+        }
+      }
+      if (result.isAdmin) {
         navigate('/admin', { replace: true });
       } else {
         navigate('/account', { replace: true });
@@ -386,7 +400,10 @@ export const RegisterPage: React.FC = () => {
 
           <p className="text-center text-xs text-[#4F6355] mt-4">
             Already have an account?{' '}
-            <Link to="/login" className="text-[#285A3C] font-bold hover:underline">
+            <Link
+              to={redirectParam ? `/login?redirect=${encodeURIComponent(sanitizeRedirectPath(redirectParam, '/account'))}` : '/login'}
+              className="text-[#285A3C] font-bold hover:underline"
+            >
               Sign In
             </Link>
           </p>

@@ -1,10 +1,14 @@
 import pg from 'pg';
 const { Client } = pg;
 
-const connectionString = 'postgresql://postgres:Nagaraju%4099@db.irtvutkwjdjkghobnnct.supabase.co:5432/postgres';
+const connectionString = process.env.DATABASE_URL || '';
+if (!connectionString) {
+  console.error('Missing required DATABASE_URL environment variable.');
+  process.exit(1);
+}
 
 const BUCKETS = [
-  { id: 'product-images', public: true, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'] },
+  { id: 'product-images', public: true, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'] },
   { id: 'category-images', public: true, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'] },
   { id: 'homepage-banners', public: true, file_size_limit: 15728640, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'] },
   { id: 'collection-images', public: true, file_size_limit: 10485760, allowed_mime_types: ['image/jpeg', 'image/png', 'image/webp'] },

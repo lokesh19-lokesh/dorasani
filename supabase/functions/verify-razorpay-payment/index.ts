@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin } from '../_shared/supabaseClient.ts';
 import {
   captureRazorpayPayment,
@@ -14,18 +14,18 @@ import {
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
     const admin = getSupabaseAdmin();
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
-      return jsonResponse({ error: 'Invalid verification request payload.' }, 400);
+      return jsonResponse({ error: 'Invalid verification request payload.' }, 400, req);
     }
 
     const action = String(body.action || 'verify').trim().toLowerCase();
@@ -65,23 +65,48 @@ serve(async (req: Request) => {
       session = data;
     }
 
-    // Handle cancellation or payment failure telemetry without creating an unpaid confirmed order
+    // Resolve optional signed-in user once from Authorization Bearer JWT
+    let jwtUser: any = null;
+    try {
+      const authHeader = req.headers.get('Authorization') || '';
+      const bearerJwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+      if (bearerJwt && bearerJwt.split('.').length === 3) {
+        const { data } = await admin.auth.getUser(bearerJwt);
+        if (data?.user?.id) {
+          jwtUser = data.user;
+        }
+      }
+    } catch {
+      jwtUser = null;
+    }
+
+    // Handle cancellation or payment failure telemetry without exposing order PII
     if (action === 'mark_cancelled' || action === 'mark_failed') {
       if (!session) {
-        return jsonResponse({ success: true, status: action });
+        return jsonResponse({ success: true, status: action }, 200, req);
       }
 
-      // If webhook already finalized this payment, return the paid order cleanly
+      // Verify ownership: signed-in sessions require matching JWT; guest sessions require both IDs to match
+      if (session.user_id) {
+        if (!jwtUser || jwtUser.id !== session.user_id) {
+          return jsonResponse({ error: 'Unauthorized session update.' }, 403, req);
+        }
+      } else if (!checkoutSessionId || !razorpayOrderId || session.id !== checkoutSessionId || session.razorpay_order_id !== razorpayOrderId) {
+        return jsonResponse({ error: 'Invalid session reference.' }, 403, req);
+      }
+
+      // If webhook already finalized this payment, acknowledge without leaking full customer PII
       if (session.status === 'paid' && session.order_id) {
-        const paidOrder = await fetchFullOrderWithRelations(admin, session.order_id);
-        return jsonResponse({
-          success: true,
-          alreadyPaid: true,
-          orderId: session.order_id,
-          orderNumber: paidOrder?.order_number,
-          total: session.total_inr,
-          order: paidOrder,
-        });
+        return jsonResponse(
+          {
+            success: true,
+            alreadyPaid: true,
+            orderId: session.order_id,
+            total: session.total_inr,
+          },
+          200,
+          req
+        );
       }
 
       const nextStatus = action === 'mark_cancelled' ? 'cancelled' : 'failed';
@@ -90,9 +115,9 @@ serve(async (req: Request) => {
         .update({
           status: nextStatus,
           razorpay_payment_id: razorpayPaymentId || session.razorpay_payment_id,
-          error_code: body.errorCode ? String(body.errorCode) : null,
+          error_code: body.errorCode ? String(body.errorCode).slice(0, 64) : null,
           error_description: body.errorDescription
-            ? String(body.errorDescription)
+            ? String(body.errorDescription).slice(0, 500)
             : action === 'mark_cancelled'
             ? 'Customer closed payment window before completing payment.'
             : 'Payment failed in Razorpay checkout.',
@@ -100,11 +125,15 @@ serve(async (req: Request) => {
         })
         .eq('id', session.id);
 
-      return jsonResponse({
-        success: true,
-        status: nextStatus,
-        checkoutSessionId: session.id,
-      });
+      return jsonResponse(
+        {
+          success: true,
+          status: nextStatus,
+          checkoutSessionId: session.id,
+        },
+        200,
+        req
+      );
     }
 
     // Verification flow
@@ -112,27 +141,28 @@ serve(async (req: Request) => {
     if (!keyId || !keySecret) {
       return jsonResponse(
         {
-          error:
-            'Razorpay server credentials are missing. Please configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.',
+          error: 'Payment verification is temporarily unavailable.',
           code: 'RAZORPAY_NOT_CONFIGURED',
         },
-        503
+        503,
+        req
       );
     }
 
     if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
       return jsonResponse(
         { error: 'Missing razorpay_order_id, razorpay_payment_id, or razorpay_signature.' },
-        400
+        400,
+        req
       );
     }
 
     if (!session) {
-      return jsonResponse({ error: 'Checkout session not found for this Razorpay order.' }, 404);
+      return jsonResponse({ error: 'Checkout session not found for this Razorpay order.' }, 404, req);
     }
 
     if (checkoutSessionId && session.id !== checkoutSessionId) {
-      return jsonResponse({ error: 'Checkout session mismatch.' }, 400);
+      return jsonResponse({ error: 'Checkout session mismatch.' }, 400, req);
     }
 
     const signatureValid = await verifyRazorpayPaymentSignature({
@@ -143,20 +173,24 @@ serve(async (req: Request) => {
     });
 
     if (!signatureValid) {
-      return jsonResponse({ error: 'Razorpay payment signature verification failed.' }, 400);
+      return jsonResponse({ error: 'Razorpay payment signature verification failed.' }, 400, req);
     }
 
     // Fast idempotent return if already fulfilled (e.g. webhook landed first)
     if (session.status === 'paid' && session.order_id) {
       const existingOrder = await fetchFullOrderWithRelations(admin, session.order_id);
-      return jsonResponse({
-        success: true,
-        alreadyPaid: true,
-        orderId: session.order_id,
-        orderNumber: existingOrder?.order_number,
-        total: existingOrder?.total_inr ?? session.total_inr,
-        order: existingOrder,
-      });
+      return jsonResponse(
+        {
+          success: true,
+          alreadyPaid: true,
+          orderId: session.order_id,
+          orderNumber: existingOrder?.order_number,
+          total: existingOrder?.total_inr ?? session.total_inr,
+          order: existingOrder,
+        },
+        200,
+        req
+      );
     }
 
     // Fetch authoritative payment state directly from Razorpay REST API
@@ -167,7 +201,7 @@ serve(async (req: Request) => {
     });
 
     if (rzpPayment.order_id && rzpPayment.order_id !== razorpayOrderId) {
-      return jsonResponse({ error: 'Razorpay payment does not match this order.' }, 400);
+      return jsonResponse({ error: 'Razorpay payment does not match this order.' }, 400, req);
     }
 
     if (Number(rzpPayment.amount) !== Number(session.expected_amount_paise)) {
@@ -175,7 +209,8 @@ serve(async (req: Request) => {
         {
           error: `Payment amount mismatch (expected ₹${session.total_inr}, got ₹${Number(rzpPayment.amount || 0) / 100}).`,
         },
-        400
+        400,
+        req
       );
     }
 
@@ -183,7 +218,7 @@ serve(async (req: Request) => {
       rzpPayment.currency &&
       String(rzpPayment.currency).toUpperCase() !== String(session.currency || 'INR').toUpperCase()
     ) {
-      return jsonResponse({ error: 'Payment currency mismatch.' }, 400);
+      return jsonResponse({ error: 'Payment currency mismatch.' }, 400, req);
     }
 
     if (rzpPayment.status === 'authorized') {
@@ -216,30 +251,24 @@ serve(async (req: Request) => {
             rzpPayment.error_description ||
             `Payment has not been captured (current status: ${rzpPayment.status}).`,
         },
-        400
+        400,
+        req
       );
     }
 
-    // If checkout_session had no user_id attached, resolve signed-in user from JWT and backfill it
-    if (!session.user_id) {
-      try {
-        const authHeader = req.headers.get('Authorization') || '';
-        const bearerJwt = authHeader.replace(/^Bearer\s+/i, '').trim();
-        if (bearerJwt && bearerJwt.split('.').length === 3) {
-          const {
-            data: { user: jwtUser },
-          } = await admin.auth.getUser(bearerJwt);
-          if (jwtUser?.id) {
-            session = { ...session, user_id: jwtUser.id };
-            await admin
-              .from('checkout_sessions')
-              .update({ user_id: jwtUser.id, updated_at: new Date().toISOString() })
-              .eq('id', session.id);
-          }
-        }
-      } catch {
-        // Non-blocking fallback
-      }
+    // Only backfill user_id if the authenticated caller's confirmed email matches the session email
+    if (
+      !session.user_id &&
+      jwtUser?.id &&
+      jwtUser?.email_confirmed_at &&
+      String(jwtUser.email || '').trim().toLowerCase() ===
+        String(session.customer_email || '').trim().toLowerCase()
+    ) {
+      session = { ...session, user_id: jwtUser.id };
+      await admin
+        .from('checkout_sessions')
+        .update({ user_id: jwtUser.id, updated_at: new Date().toISOString() })
+        .eq('id', session.id);
     }
 
     const result = await finalizePaidOrderFromSession({
@@ -258,15 +287,19 @@ serve(async (req: Request) => {
       },
     });
 
-    return jsonResponse({
-      success: true,
-      orderId: result.orderId,
-      orderNumber: result.orderNumber,
-      total: Number(result.order?.total_inr ?? session.total_inr),
-      order: result.order,
-    });
+    return jsonResponse(
+      {
+        success: true,
+        orderId: result.orderId,
+        orderNumber: result.orderNumber,
+        total: Number(result.order?.total_inr ?? session.total_inr),
+        order: result.order,
+      },
+      200,
+      req
+    );
   } catch (err: any) {
     console.error('[verify-razorpay-payment] Error:', err);
-    return jsonResponse({ error: err?.message || 'Payment verification failed.' }, 500);
+    return jsonResponse({ error: 'Payment verification failed. Please contact support.' }, 500, req);
   }
 });

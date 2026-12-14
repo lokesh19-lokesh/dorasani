@@ -1,11 +1,11 @@
 /// <reference path="../deno.d.ts" />
-import { corsHeaders } from './cors.ts';
+import { getCorsHeaders } from './cors.ts';
 import { getDelhiveryRuntimeConfig, manifestDelhiveryShipmentForOrder } from './delhivery.ts';
 
-export const jsonResponse = (payload: unknown, status = 200) =>
+export const jsonResponse = (payload: unknown, status = 200, req?: Request | null) =>
   new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
   });
 
 export const getRazorpayConfig = () => {
@@ -283,6 +283,8 @@ export interface NormalizedCartItem {
   product_id: string;
   variant_id: string | null;
   quantity: number;
+  size?: string | null;
+  selected_color?: string | null;
 }
 
 export interface ServerCheckoutSummary {
@@ -294,11 +296,40 @@ export interface ServerCheckoutSummary {
   appliedCouponCode: string | null;
 }
 
+export async function resolveCartItemVariants(
+  admin: any,
+  items: NormalizedCartItem[]
+): Promise<NormalizedCartItem[]> {
+  const needsVariantLookup = items.filter((i) => !i.variant_id && i.selected_color);
+  if (needsVariantLookup.length === 0) return items;
+
+  const productIds = Array.from(new Set(needsVariantLookup.map((i) => i.product_id)));
+  const { data: variants } = await admin
+    .from('product_variants')
+    .select('id, product_id, color_name, is_active')
+    .in('product_id', productIds);
+
+  if (!variants || variants.length === 0) return items;
+
+  return items.map((item) => {
+    if (item.variant_id || !item.selected_color) return item;
+    const cleanColor = item.selected_color.trim().toLowerCase();
+    const matched = variants.find(
+      (v: any) =>
+        v.product_id === item.product_id &&
+        v.is_active !== false &&
+        String(v.color_name || '').trim().toLowerCase() === cleanColor
+    );
+    return matched ? { ...item, variant_id: matched.id } : item;
+  });
+}
+
 export async function computeServerCheckoutSummary(
   admin: any,
   items: NormalizedCartItem[],
   couponCode: string | null | undefined,
-  deliveryOption: string
+  deliveryOption: string,
+  customerIdentity?: { userId?: string | null; customerEmail?: string | null }
 ): Promise<ServerCheckoutSummary> {
   const productIds = Array.from(new Set(items.map((i) => i.product_id)));
   const variantIds = Array.from(
@@ -307,7 +338,7 @@ export async function computeServerCheckoutSummary(
 
   const { data: products, error: prodErr } = await admin
     .from('products')
-    .select('id, title, price_inr, status, stock_quantity')
+    .select('id, title, price_inr, status, in_stock, stock_quantity, specifications')
     .in('id', productIds);
 
   if (prodErr || !products) {
@@ -332,27 +363,78 @@ export async function computeServerCheckoutSummary(
     }
   }
 
+  // Aggregate quantities across duplicate product/variant/size lines before stock validation
+  const qtyByProduct = new Map<string, number>();
+  const qtyByVariant = new Map<string, number>();
+  const qtyByProductSize = new Map<string, number>();
+
+  for (const item of items) {
+    qtyByProduct.set(item.product_id, (qtyByProduct.get(item.product_id) || 0) + item.quantity);
+    if (item.variant_id) {
+      qtyByVariant.set(item.variant_id, (qtyByVariant.get(item.variant_id) || 0) + item.quantity);
+    }
+    const sizeKey = (item.size || '').trim().toLowerCase();
+    if (sizeKey && sizeKey !== 'free size') {
+      const k = `${item.product_id}::${sizeKey}`;
+      qtyByProductSize.set(k, (qtyByProductSize.get(k) || 0) + item.quantity);
+    }
+  }
+
+  for (const [productId, totalQty] of qtyByProduct.entries()) {
+    const prod = productMap.get(productId);
+    if (!prod || prod.status !== 'active' || prod.in_stock === false) {
+      throw new Error('One or more items in your cart are currently unavailable.');
+    }
+    if (Number(prod.stock_quantity ?? 0) < totalQty) {
+      throw new Error(`Insufficient stock for ${prod.title}.`);
+    }
+  }
+
   let subtotalInr = 0;
 
   for (const item of items) {
     const prod = productMap.get(item.product_id);
-    if (!prod || prod.status !== 'active') {
+    if (!prod || prod.status !== 'active' || prod.in_stock === false) {
       throw new Error('One or more items in your cart are currently unavailable.');
     }
 
     let unitPrice = Number(prod.price_inr ?? 0);
+
+    const cleanSize = (item.size || '').trim();
+    const cleanSizeLower = cleanSize.toLowerCase();
+    const sizeVariants = Array.isArray(prod.specifications?.sizeVariants)
+      ? prod.specifications.sizeVariants
+      : [];
+
+    if (cleanSize && cleanSizeLower !== 'free size' && sizeVariants.length > 0) {
+      const sizeEntry = sizeVariants.find(
+        (sv: any) => String(sv?.size || sv?.name || '').trim().toLowerCase() === cleanSizeLower
+      );
+      if (sizeEntry) {
+        const sizePrice = Number(sizeEntry.price ?? sizeEntry.priceInr ?? 0);
+        if (Number.isFinite(sizePrice) && sizePrice > 0) {
+          unitPrice = sizePrice;
+        }
+        if (sizeEntry.stock !== undefined && sizeEntry.stock !== null && String(sizeEntry.stock).trim() !== '') {
+          const sizeStock = Number(sizeEntry.stock);
+          const reqSizeQty = qtyByProductSize.get(`${item.product_id}::${cleanSizeLower}`) || item.quantity;
+          if (Number.isFinite(sizeStock) && sizeStock < reqSizeQty) {
+            throw new Error(`Insufficient stock for ${prod.title} (size ${cleanSize}).`);
+          }
+        }
+      }
+    }
 
     if (item.variant_id) {
       const variant = variantMap.get(item.variant_id);
       if (!variant || variant.product_id !== item.product_id || variant.is_active === false) {
         throw new Error(`Selected variant for ${prod.title} is unavailable.`);
       }
-      if (Number(variant.stock_quantity ?? 0) < item.quantity) {
+      const reqVarQty = qtyByVariant.get(item.variant_id) || item.quantity;
+      if (Number(variant.stock_quantity ?? 0) < reqVarQty) {
         throw new Error(`Insufficient stock for ${prod.title}.`);
       }
-      unitPrice += Number(variant.price_adjustment_inr ?? 0);
-    } else if (Number(prod.stock_quantity ?? 0) < item.quantity) {
-      throw new Error(`Insufficient stock for ${prod.title}.`);
+      unitPrice = Math.max(0, unitPrice + Number(variant.price_adjustment_inr ?? 0));
     }
 
     subtotalInr += unitPrice * item.quantity;
@@ -392,6 +474,32 @@ export async function computeServerCheckoutSummary(
     ) {
       throw new Error(`Coupon "${cleanCoupon}" has reached its usage limit.`);
     }
+
+    const perCustomerLimit = Number(coupon.per_customer_limit ?? 0);
+    if (perCustomerLimit > 0 && customerIdentity) {
+      let customerCount = 0;
+      if (customerIdentity.userId) {
+        const { count } = await admin
+          .from('coupon_redemptions')
+          .select('id', { count: 'exact', head: true })
+          .eq('coupon_id', coupon.id)
+          .eq('user_id', customerIdentity.userId);
+        customerCount = Number(count ?? 0);
+      } else if (customerIdentity.customerEmail) {
+        const { data: redemptions } = await admin
+          .from('coupon_redemptions')
+          .select('id, orders!inner(customer_email)')
+          .eq('coupon_id', coupon.id);
+        const targetEmail = customerIdentity.customerEmail.trim().toLowerCase();
+        customerCount = (redemptions || []).filter(
+          (r: any) => String(r.orders?.customer_email || '').trim().toLowerCase() === targetEmail
+        ).length;
+      }
+      if (customerCount >= perCustomerLimit) {
+        throw new Error(`You have already reached the usage limit for coupon "${cleanCoupon}".`);
+      }
+    }
+
     const minOrder = Number(coupon.min_order_amount_inr ?? 0);
     if (subtotalInr < minOrder) {
       throw new Error(
@@ -400,7 +508,8 @@ export async function computeServerCheckoutSummary(
     }
 
     const val = Number(coupon.discount_value ?? 0);
-    if (coupon.discount_type === 'fixed') {
+    const dType = String(coupon.discount_type || 'percentage').trim().toLowerCase();
+    if (dType === 'fixed' || dType === 'flat') {
       discountInr = val;
     } else {
       discountInr = Math.round((subtotalInr * val) / 100);
@@ -413,8 +522,35 @@ export async function computeServerCheckoutSummary(
     appliedCouponCode = coupon.code;
   }
 
-  // Shipping is always free across all orders (single free standard delivery option)
-  const shippingFeeInr = 0;
+  // Read live shipping settings so gateway amount always matches process_checkout_atomic
+  let freeShippingThreshold = 0;
+  let standardShippingFee = 0;
+  let expressShippingFee = 0;
+  try {
+    const { data: shipRows } = await admin
+      .from('site_settings')
+      .select('key, value')
+      .in('key', ['free_shipping_threshold', 'standard_shipping_fee', 'express_shipping_fee']);
+    const getNum = (k: string, fb: number) => {
+      const row = (shipRows || []).find((r: any) => r.key === k);
+      const parsed = Number(row?.value);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : fb;
+    };
+    freeShippingThreshold = getNum('free_shipping_threshold', 0);
+    standardShippingFee = getNum('standard_shipping_fee', 0);
+    expressShippingFee = getNum('express_shipping_fee', 0);
+  } catch {
+    freeShippingThreshold = 0;
+    standardShippingFee = 0;
+    expressShippingFee = 0;
+  }
+
+  let shippingFeeInr = 0;
+  if (String(deliveryOption || 'standard').trim().toLowerCase() === 'express') {
+    shippingFeeInr = expressShippingFee;
+  } else if (subtotalInr > 0 && subtotalInr < freeShippingThreshold) {
+    shippingFeeInr = standardShippingFee;
+  }
 
   const totalInr = Math.max(0, subtotalInr - discountInr + shippingFeeInr);
 
@@ -763,13 +899,22 @@ export async function finalizePaidOrderFromSession(params: {
     });
   }
 
-  try {
-    const delhiveryCfg = await getDelhiveryRuntimeConfig(admin);
-    if (delhiveryCfg.enabled && delhiveryCfg.autoManifest && delhiveryCfg.token) {
-      await manifestDelhiveryShipmentForOrder(admin, orderId);
+  if (transitionedOrder?.id || transitionedSession?.id) {
+    try {
+      const delhiveryCfg = await getDelhiveryRuntimeConfig(admin);
+      if (delhiveryCfg.enabled && delhiveryCfg.autoManifest && delhiveryCfg.token) {
+        const { data: existingShip } = await admin
+          .from('shipments')
+          .select('id, awb_number')
+          .eq('order_id', orderId)
+          .maybeSingle();
+        if (!existingShip?.awb_number) {
+          await manifestDelhiveryShipmentForOrder(admin, orderId);
+        }
+      }
+    } catch (delhiveryErr) {
+      console.warn('[razorpay] Non-blocking Delhivery auto-manifest failed:', delhiveryErr);
     }
-  } catch (delhiveryErr) {
-    console.warn('[razorpay] Non-blocking Delhivery auto-manifest failed:', delhiveryErr);
   }
 
   const fullOrder = await fetchFullOrderWithRelations(admin, orderId);

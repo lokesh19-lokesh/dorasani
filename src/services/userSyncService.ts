@@ -1,7 +1,29 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { mapDatabaseToProduct } from './productService';
+import { PUBLIC_PRODUCT_COLUMNS, mapDatabaseToProduct } from './productService';
 import type { CartItem, WishlistItem } from '../types';
-import type { Json } from '../types/supabase';
+import type { Json, TablesInsert, TablesUpdate } from '../types/supabase';
+
+const CART_SIZE_MAP_KEY = 'dorasani_cart_sizes_v1';
+
+function readCartSizeMap(userId: string): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(`${CART_SIZE_MAP_KEY}:${userId}`);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCartSizeMap(userId: string, map: Record<string, string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(`${CART_SIZE_MAP_KEY}:${userId}`, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,30 +111,59 @@ export const userSyncService = {
 
       if (!cartRow?.id) return [];
 
-      const { data: itemRows, error } = await supabase
-        .from('cart_items')
-        .select(
-          `
-          id,
-          product_id,
-          variant_id,
-          quantity,
-          selected,
-          products (
-            *,
-            categories:category_id (id, name, slug),
-            product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
-            product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
-          )
-        `
+      const selectWithSize = `
+        id,
+        product_id,
+        variant_id,
+        quantity,
+        selected,
+        selected_size,
+        products (
+          ${PUBLIC_PRODUCT_COLUMNS},
+          categories:category_id (id, name, slug),
+          product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
+          product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
         )
+      `;
+      const selectWithoutSize = `
+        id,
+        product_id,
+        variant_id,
+        quantity,
+        selected,
+        products (
+          ${PUBLIC_PRODUCT_COLUMNS},
+          categories:category_id (id, name, slug),
+          product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
+          product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
+        )
+      `;
+
+      let itemRows: any[] | null = null;
+      let error: any = null;
+      const firstRes = await supabase
+        .from('cart_items')
+        .select(selectWithSize)
         .eq('cart_id', cartRow.id)
         .order('created_at', { ascending: true });
+      itemRows = firstRes.data as any[] | null;
+      error = firstRes.error;
+
+      if (error) {
+        const fbRes = await supabase
+          .from('cart_items')
+          .select(selectWithoutSize)
+          .eq('cart_id', cartRow.id)
+          .order('created_at', { ascending: true });
+        itemRows = fbRes.data as any[] | null;
+        error = fbRes.error;
+      }
 
       if (error || !itemRows) return [];
 
+      const sizeMap = readCartSizeMap(userId);
       const mapped: CartItem[] = [];
-      for (const row of itemRows as any[]) {
+      for (const row of itemRows) {
         if (!row.products) continue;
         const variants = row.products.product_variants || [];
         const product = mapDatabaseToProduct(
@@ -128,11 +179,19 @@ export const userSyncService = {
           matchedVariant?.variant_name ||
           product.colors[0]?.name ||
           'Classic';
+        const compositeSizeKey = `${product.id}::${row.variant_id || ''}::${selectedColor}`;
+        const rawSize =
+          (typeof row.selected_size === 'string' && row.selected_size.trim()) ||
+          sizeMap[compositeSizeKey] ||
+          sizeMap[`${product.id}::${row.variant_id || ''}`] ||
+          product.sizes?.[0] ||
+          'Free Size';
 
         mapped.push({
-          id: `${product.id}-${selectedColor}`,
+          id: `${product.id}-${selectedColor}-${rawSize}`,
           product,
           selectedColor,
+          selectedSize: rawSize,
           quantity: Math.max(1, Number(row.quantity || 1)),
           selected: row.selected !== false,
         });
@@ -173,10 +232,16 @@ export const userSyncService = {
             }
           }
 
-          // Deduplicate desired entries on (product_id, variant_id || null)
+          const sizeMap: Record<string, string> = {};
           const desiredMap = new Map<
             string,
-            { product_id: string; variant_id: string | null; quantity: number; selected: boolean }
+            {
+              product_id: string;
+              variant_id: string | null;
+              selected_size: string;
+              quantity: number;
+              selected: boolean;
+            }
           >();
 
           for (const item of validItems) {
@@ -188,7 +253,10 @@ export const userSyncService = {
                 (v.variant_name && v.variant_name.trim().toLowerCase() === targetColor)
             );
             const variantId = matchedVar?.id || null;
-            const compositeKey = `${item.product.id}::${variantId || ''}`;
+            const selectedSize = (item.selectedSize || 'Free Size').trim() || 'Free Size';
+            sizeMap[`${item.product.id}::${variantId || ''}::${item.selectedColor || ''}`] = selectedSize;
+            sizeMap[`${item.product.id}::${variantId || ''}`] = selectedSize;
+            const compositeKey = `${item.product.id}::${variantId || ''}::${selectedSize.toLowerCase()}`;
             const qty = Math.max(1, Math.round(item.quantity || 1));
 
             const existing = desiredMap.get(compositeKey);
@@ -199,34 +267,83 @@ export const userSyncService = {
               desiredMap.set(compositeKey, {
                 product_id: item.product.id,
                 variant_id: variantId,
+                selected_size: selectedSize,
                 quantity: qty,
                 selected: item.selected !== false,
               });
             }
           }
+          writeCartSizeMap(userId, sizeMap);
 
-          const { data: existingRows, error: fetchErr } = await supabase
+          let hasSelectedSizeColumn = true;
+          let existingRows: any[] | null = null;
+          let fetchErr: any = null;
+
+          const firstExisting = await supabase
             .from('cart_items')
-            .select('id, product_id, variant_id, quantity, selected')
+            .select('id, product_id, variant_id, quantity, selected, selected_size')
             .eq('cart_id', cartId);
+          existingRows = firstExisting.data as any[] | null;
+          fetchErr = firstExisting.error;
+
+          if (fetchErr) {
+            hasSelectedSizeColumn = false;
+            const fallbackExisting = await supabase
+              .from('cart_items')
+              .select('id, product_id, variant_id, quantity, selected')
+              .eq('cart_id', cartId);
+            existingRows = fallbackExisting.data as any[] | null;
+            fetchErr = fallbackExisting.error;
+          }
 
           if (fetchErr) return;
 
+          const effectiveDesiredMap = new Map<
+            string,
+            {
+              product_id: string;
+              variant_id: string | null;
+              selected_size: string;
+              quantity: number;
+              selected: boolean;
+            }
+          >();
+
+          if (hasSelectedSizeColumn) {
+            for (const [k, v] of desiredMap.entries()) {
+              effectiveDesiredMap.set(k, v);
+            }
+          } else {
+            for (const v of desiredMap.values()) {
+              const k = `${v.product_id}::${v.variant_id || ''}`;
+              const prevEntry = effectiveDesiredMap.get(k);
+              if (prevEntry) {
+                prevEntry.quantity += v.quantity;
+                prevEntry.selected = prevEntry.selected || v.selected;
+              } else {
+                effectiveDesiredMap.set(k, { ...v });
+              }
+            }
+          }
+
           const existingByKey = new Map<
             string,
-            { id: string; quantity: number; selected: boolean | null }
+            { id: string; quantity: number; selected: boolean | null; selected_size?: string | null }
           >();
           const idsToDelete: string[] = [];
 
           for (const row of existingRows || []) {
-            const key = `${row.product_id}::${row.variant_id || ''}`;
-            if (existingByKey.has(key) || !desiredMap.has(key)) {
+            const key = hasSelectedSizeColumn
+              ? `${row.product_id}::${row.variant_id || ''}::${String(row.selected_size || 'Free Size').trim().toLowerCase()}`
+              : `${row.product_id}::${row.variant_id || ''}`;
+            if (existingByKey.has(key) || !effectiveDesiredMap.has(key)) {
               idsToDelete.push(row.id);
             } else {
               existingByKey.set(key, {
                 id: row.id,
                 quantity: row.quantity,
                 selected: row.selected,
+                selected_size: row.selected_size,
               });
             }
           }
@@ -235,35 +352,42 @@ export const userSyncService = {
             await supabase.from('cart_items').delete().in('id', idsToDelete);
           }
 
-          const rowsToInsert: {
-            cart_id: string;
-            product_id: string;
-            variant_id: string | null;
-            quantity: number;
-            selected: boolean;
-          }[] = [];
+          const rowsToInsert: TablesInsert<'cart_items'>[] = [];
 
-          for (const [key, desired] of desiredMap.entries()) {
+          for (const [key, desired] of effectiveDesiredMap.entries()) {
             const current = existingByKey.get(key);
             if (current) {
-              if (current.quantity !== desired.quantity || Boolean(current.selected) !== desired.selected) {
-                await supabase
-                  .from('cart_items')
-                  .update({
-                    quantity: desired.quantity,
-                    selected: desired.selected,
-                    updated_at: new Date().toISOString(),
-                  })
-                  .eq('id', current.id);
+              const sizeChanged =
+                hasSelectedSizeColumn &&
+                String(current.selected_size || 'Free Size').trim().toLowerCase() !==
+                  desired.selected_size.toLowerCase();
+              if (
+                current.quantity !== desired.quantity ||
+                Boolean(current.selected) !== desired.selected ||
+                sizeChanged
+              ) {
+                const patch: TablesUpdate<'cart_items'> = {
+                  quantity: desired.quantity,
+                  selected: desired.selected,
+                  updated_at: new Date().toISOString(),
+                };
+                if (hasSelectedSizeColumn) {
+                  patch.selected_size = desired.selected_size;
+                }
+                await supabase.from('cart_items').update(patch).eq('id', current.id);
               }
             } else {
-              rowsToInsert.push({
+              const rowPayload: TablesInsert<'cart_items'> = {
                 cart_id: cartId,
                 product_id: desired.product_id,
                 variant_id: desired.variant_id,
                 quantity: desired.quantity,
                 selected: desired.selected,
-              });
+              };
+              if (hasSelectedSizeColumn) {
+                rowPayload.selected_size = desired.selected_size;
+              }
+              rowsToInsert.push(rowPayload);
             }
           }
 
@@ -304,7 +428,7 @@ export const userSyncService = {
           product_id,
           created_at,
           products (
-            *,
+            ${PUBLIC_PRODUCT_COLUMNS},
             categories:category_id (id, name, slug),
             product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
             product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)

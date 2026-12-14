@@ -2,8 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = 'https://irtvutkwjdjkghobnnct.supabase.co';
-const serviceKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlydHZ1dGt3amRqa2dob2JubmN0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5Mzg2NTg0NywiZXhwIjoyMTA5NDQxODQ3fQ.w-z0wutmDHJtK_c-n00F-WRN44NfVKuiT4cdoTaMjS0';
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!supabaseUrl || !serviceKey) {
+  console.error('Missing required SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY environment variable.');
+  process.exit(1);
+}
 
 const supabase = createClient(supabaseUrl, serviceKey);
 

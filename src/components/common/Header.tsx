@@ -327,12 +327,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
               <div className="sm:hidden flex items-center space-x-1">
                 <Link
                   to="/wishlist"
-                  className="p-1.5 text-[#18482C] relative"
+                  className="p-2 text-[#18482C] relative min-w-[40px] min-h-[40px] flex items-center justify-center"
                   title="View Wishlist"
+                  aria-label="View Wishlist"
                 >
                   <WishlistIcon className="w-5 h-5 text-[#18482C]" strokeWidth={1.75} />
                   {wishlistCount > 0 && (
-                    <span className="absolute 0 top-0.5 right-0 bg-[#18482C] text-white text-[8.5px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center">
+                    <span className="absolute top-0.5 right-0.5 bg-[#18482C] text-white text-[8.5px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center">
                       {wishlistCount}
                     </span>
                   )}
@@ -340,12 +341,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCart }) => {
                 <button
                   type="button"
                   onClick={onOpenCart}
-                  className="p-1.5 text-[#18482C] relative"
+                  className="p-2 text-[#18482C] relative min-w-[40px] min-h-[40px] flex items-center justify-center"
                   aria-label="View Shopping Bag"
                 >
                   <ShoppingBag className="w-5 h-5 stroke-[1.8]" />
                   {cartCount > 0 && (
-                    <span className="absolute 0 top-0.5 right-0 bg-[#18482C] text-white text-[8.5px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center">
+                    <span className="absolute top-0.5 right-0.5 bg-[#18482C] text-white text-[8.5px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center">
                       {cartCount}
                     </span>
                   )}

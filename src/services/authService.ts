@@ -243,7 +243,7 @@ export const authService = {
 
       const session = await this.getCurrentSession();
       const targetUserId = userId || session?.user?.id;
-      if (!targetUserId) {
+      if (!targetUserId || (session?.user && !session.user.email_confirmed_at)) {
         return { authenticated: false, role: 'customer', isAdmin: false };
       }
 
@@ -255,14 +255,14 @@ export const authService = {
       const assignedRoles = (rolesData || []).map((r) => r.role as UserRole);
       const effectiveRole =
         ROLE_PRIORITY.find((r) => assignedRoles.includes(r)) || 'customer';
-      const isAdmin = Boolean(isAdminRpc) || ADMIN_ROLES.includes(effectiveRole);
+      const hasStaffAccess = Boolean(isAdminRpc) || ADMIN_ROLES.includes(effectiveRole) || hasDashboardAccess(effectiveRole);
 
       return {
         authenticated: true,
         userId: targetUserId,
         email: session?.user?.email || undefined,
         role: effectiveRole,
-        isAdmin,
+        isAdmin: hasStaffAccess,
       };
     } catch {
       return { authenticated: false, role: 'customer', isAdmin: false };

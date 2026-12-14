@@ -65,20 +65,42 @@ export interface VerifyRazorpayResult {
 }
 
 const RECENT_ORDERS_SESSION_KEY = 'dorasani_recent_orders';
+const RECENT_ORDERS_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface CachedOrderEntry {
+  order: Order;
+  cachedAt: number;
+}
 
 export function saveRecentOrderToSession(order: Order): void {
   if (typeof window === 'undefined' || !order?.orderNumber) return;
   try {
+    const now = Date.now();
     const raw = window.sessionStorage.getItem(RECENT_ORDERS_SESSION_KEY);
-    const existing: Order[] = raw ? JSON.parse(raw) : [];
-    const filtered = Array.isArray(existing)
-      ? existing.filter(
-        (o) =>
-          o?.orderNumber?.toLowerCase() !== order.orderNumber.toLowerCase() &&
-          o?.id !== order.id
-      )
+    const existingRaw: unknown[] = raw ? JSON.parse(raw) : [];
+    const existingEntries: CachedOrderEntry[] = Array.isArray(existingRaw)
+      ? existingRaw
+          .map((item: any): CachedOrderEntry | null => {
+            if (item?.order?.orderNumber) {
+              return { order: item.order, cachedAt: Number(item.cachedAt || now) };
+            }
+            if (item?.orderNumber) {
+              return { order: item as Order, cachedAt: now };
+            }
+            return null;
+          })
+          .filter(
+            (e): e is CachedOrderEntry =>
+              Boolean(e) && now - e!.cachedAt < RECENT_ORDERS_TTL_MS
+          )
       : [];
-    const next = [order, ...filtered].slice(0, 10);
+
+    const filtered = existingEntries.filter(
+      (e) =>
+        e.order.orderNumber?.toLowerCase() !== order.orderNumber.toLowerCase() &&
+        e.order.id !== order.id
+    );
+    const next: CachedOrderEntry[] = [{ order, cachedAt: now }, ...filtered].slice(0, 10);
     window.sessionStorage.setItem(RECENT_ORDERS_SESSION_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota or private mode issues
@@ -91,21 +113,46 @@ export function getCachedRecentOrder(queryTerm: string): Order | null {
   if (!clean) return null;
 
   try {
+    const now = Date.now();
     const raw = window.sessionStorage.getItem(RECENT_ORDERS_SESSION_KEY);
     if (!raw) return null;
-    const list: Order[] = JSON.parse(raw);
+    const list: any[] = JSON.parse(raw);
     if (!Array.isArray(list)) return null;
-    return (
-      list.find(
-        (o) =>
-          o.orderNumber?.toLowerCase() === clean ||
-          o.id?.toLowerCase() === clean ||
-          (o.trackingId && o.trackingId.toLowerCase() === clean)
-      ) || null
-    );
+    for (const item of list) {
+      const ord: Order | undefined = item?.order?.orderNumber ? item.order : item?.orderNumber ? item : undefined;
+      const cachedAt = Number(item?.cachedAt || now);
+      if (!ord || now - cachedAt >= RECENT_ORDERS_TTL_MS) continue;
+      if (
+        ord.orderNumber?.toLowerCase() === clean ||
+        ord.id?.toLowerCase() === clean ||
+        (ord.trackingId && ord.trackingId.toLowerCase() === clean)
+      ) {
+        return ord;
+      }
+    }
+    return null;
   } catch {
     return null;
   }
+}
+
+async function getRefreshedAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { ...(extra || {}) };
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    let accessToken = sessionData?.session?.access_token;
+    const expiresAt = sessionData?.session?.expires_at ?? 0;
+    if (!accessToken || (expiresAt > 0 && expiresAt * 1000 < Date.now() + 60_000)) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      accessToken = refreshed?.session?.access_token || accessToken;
+    }
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+  } catch {
+    // Fallback to default Supabase client headers
+  }
+  return headers;
 }
 
 export function clearCachedRecentOrders(): void {
@@ -594,7 +641,7 @@ export const checkoutService = {
     try {
       const { data, error } = await supabase
         .from('coupons')
-        .select('*')
+        .select('id, code, discount_type, discount_value, min_order_amount_inr, max_discount_inr, usage_limit, used_count, per_customer_limit, start_date, end_date, is_active')
         .eq('is_active', true)
         .order('created_at', { ascending: false });
 
@@ -700,36 +747,26 @@ export const checkoutService = {
     }
 
     try {
-      const formattedItems = payload.cartItems.map((item) => ({
-        productId: item.product.id,
-        variantId: null,
-        quantity: item.quantity,
-        selectedColor: item.selectedColor,
-        selectedSize: item.selectedSize || 'Free Size',
-        price: item.product.price,
-      }));
+      const formattedItems = payload.cartItems.map((item) => {
+        const matchedVariant = (item.product.colors || []).find(
+          (c) => c.name?.trim().toLowerCase() === (item.selectedColor || '').trim().toLowerCase()
+        );
+        return {
+          productId: item.product.id,
+          variantId: matchedVariant?.id || null,
+          quantity: item.quantity,
+          selectedColor: item.selectedColor,
+          selectedSize: item.selectedSize || 'Free Size',
+          price: item.product.price,
+        };
+      });
 
       const idempotencyKey =
         payload.idempotencyKey || `idem-${Date.now()}-${Math.random().toString(36).substring(7)}`;
 
-      // Ensure active signed-in session JWT (customer or admin) is explicitly forwarded
-      const invokeHeaders: Record<string, string> = {
+      const invokeHeaders = await getRefreshedAuthHeaders({
         'idempotency-key': idempotencyKey,
-      };
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        let accessToken = sessionData?.session?.access_token;
-        const expiresAt = sessionData?.session?.expires_at ?? 0;
-        if (!accessToken || (expiresAt > 0 && expiresAt * 1000 < Date.now() + 60_000)) {
-          const { data: refreshed } = await supabase.auth.refreshSession();
-          accessToken = refreshed?.session?.access_token || accessToken;
-        }
-        if (accessToken) {
-          invokeHeaders.Authorization = `Bearer ${accessToken}`;
-        }
-      } catch {
-        // Proceed with default supabase-js auth header handling
-      }
+      });
 
       const { data, error } = await supabase.functions.invoke('create-checkout', {
         body: {
@@ -809,21 +846,7 @@ export const checkoutService = {
     }
 
     try {
-      const invokeHeaders: Record<string, string> = {};
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        let accessToken = sessionData?.session?.access_token;
-        const expiresAt = sessionData?.session?.expires_at ?? 0;
-        if (!accessToken || (expiresAt > 0 && expiresAt * 1000 < Date.now() + 60_000)) {
-          const { data: refreshed } = await supabase.auth.refreshSession();
-          accessToken = refreshed?.session?.access_token || accessToken;
-        }
-        if (accessToken) {
-          invokeHeaders.Authorization = `Bearer ${accessToken}`;
-        }
-      } catch {
-        // Proceed with default supabase-js auth header handling
-      }
+      const invokeHeaders = await getRefreshedAuthHeaders();
 
       const { data, error } = await supabase.functions.invoke('verify-razorpay-payment', {
         body: {
@@ -875,8 +898,10 @@ export const checkoutService = {
     if (!isSupabaseConfigured) return {};
 
     try {
+      const invokeHeaders = await getRefreshedAuthHeaders();
       const { data, error } = await supabase.functions.invoke('verify-razorpay-payment', {
         body: params,
+        headers: invokeHeaders,
       });
 
       if (!error && data?.alreadyPaid && data?.order) {
@@ -908,11 +933,17 @@ export const checkoutService = {
     }
 
     try {
-      const formattedItems = payload.cartItems.map((item) => ({
-        product_id: item.product.id,
-        variant_id: null,
-        quantity: item.quantity,
-      }));
+      const formattedItems = payload.cartItems.map((item) => {
+        const matchedVariant = (item.product.colors || []).find(
+          (c) => c.name?.trim().toLowerCase() === (item.selectedColor || '').trim().toLowerCase()
+        );
+        return {
+          product_id: item.product.id,
+          variant_id: matchedVariant?.id || null,
+          quantity: item.quantity,
+          size: item.selectedSize || 'Free Size',
+        };
+      });
 
       const idempotencyKey =
         payload.idempotencyKey || `idem-${Date.now()}-${Math.random().toString(36).substring(7)}`;
@@ -986,23 +1017,52 @@ export const checkoutService = {
       return q.order('created_at', { ascending: false });
     };
 
+    const customerOrderColumns = [
+      'id',
+      'order_number',
+      'user_id',
+      'customer_email',
+      'customer_phone',
+      'customer_name',
+      'billing_address',
+      'shipping_address',
+      'delivery_option',
+      'subtotal_inr',
+      'discount_inr',
+      'coupon_code',
+      'shipping_fee_inr',
+      'tax_amount_inr',
+      'total_inr',
+      'payment_method',
+      'payment_status',
+      'order_status',
+      'courier_name',
+      'tracking_id',
+      'tracking_url',
+      'customer_notes',
+      'cancelled_at',
+      'cancellation_reason',
+      'created_at',
+      'updated_at',
+    ].join(', ');
+
     const selectCandidates = [
       `
-          *,
+          ${customerOrderColumns},
           order_items (*),
-          payments (*),
+          payments (id, provider, provider_order_id, provider_payment_id, amount_inr, currency, status, created_at, updated_at),
           shipments (*),
-          refunds (*),
-          order_status_history (*)
+          refunds (id, order_id, amount_inr, refund_reference, status, created_at),
+          order_status_history (id, order_id, previous_status, new_status, note, created_at)
         `,
       `
-          *,
+          ${customerOrderColumns},
           order_items (*),
-          payments (*),
+          payments (id, provider, provider_order_id, provider_payment_id, amount_inr, currency, status, created_at, updated_at),
           shipments (*)
         `,
       `
-          *,
+          ${customerOrderColumns},
           order_items (*)
         `,
     ];
@@ -1029,22 +1089,26 @@ export const checkoutService = {
     if (!queryTerm.trim()) return null;
 
     if (isSupabaseConfigured) {
-      const clean = queryTerm.trim().replace(/^#/, '').replace(/[,%()]/g, '');
+      const clean = queryTerm.trim().replace(/^#/, '').replace(/[,%*_()\\]/g, '');
       if (clean) {
         try {
           const { data, error } = await supabase
             .from('orders')
             .select(
               `
-              *,
+              id, order_number, user_id, customer_email, customer_phone, customer_name,
+              billing_address, shipping_address, delivery_option, subtotal_inr, discount_inr,
+              coupon_code, shipping_fee_inr, tax_amount_inr, total_inr, payment_method,
+              payment_status, order_status, courier_name, tracking_id, tracking_url,
+              customer_notes, cancelled_at, cancellation_reason, created_at, updated_at,
               order_items (*),
-              payments (*),
+              payments (id, provider, provider_order_id, provider_payment_id, amount_inr, currency, status, created_at, updated_at),
               shipments (*),
-              refunds (*),
-              order_status_history (*)
+              refunds (id, order_id, amount_inr, refund_reference, status, created_at),
+              order_status_history (id, order_id, previous_status, new_status, note, created_at)
             `
             )
-            .or(`order_number.ilike.${clean},tracking_id.ilike.${clean}`)
+            .or(`order_number.eq.${clean.toUpperCase()},tracking_id.eq.${clean}`)
             .maybeSingle();
 
           if (!error && data) {

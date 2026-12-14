@@ -369,9 +369,10 @@ export const AccountPage: React.FC = () => {
               <>
                 {/* 4 Stat Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                  <div
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('orders')}
-                    className="bg-white p-4 rounded-xl border border-[#D8C7B5] shadow-xs cursor-pointer hover:border-[#285A3C] transition-colors"
+                    className="w-full text-left bg-white p-4 rounded-xl border border-[#D8C7B5] shadow-xs cursor-pointer hover:border-[#285A3C] transition-colors"
                   >
                     <div className="flex items-center justify-between text-[#285A3C]">
                       <Package className="w-5 h-5" />
@@ -381,7 +382,7 @@ export const AccountPage: React.FC = () => {
                     <span className="text-[10px] text-[#285A3C] font-semibold flex items-center gap-0.5 mt-1">
                       View Orders →
                     </span>
-                  </div>
+                  </button>
 
                   <Link
                     to="/wishlist"
@@ -397,9 +398,10 @@ export const AccountPage: React.FC = () => {
                     </span>
                   </Link>
 
-                  <div
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('addresses')}
-                    className="bg-white p-4 rounded-xl border border-[#D8C7B5] shadow-xs cursor-pointer hover:border-[#285A3C] transition-colors"
+                    className="w-full text-left bg-white p-4 rounded-xl border border-[#D8C7B5] shadow-xs cursor-pointer hover:border-[#285A3C] transition-colors"
                   >
                     <div className="flex items-center justify-between text-[#285A3C]">
                       <MapPin className="w-5 h-5" />
@@ -409,7 +411,7 @@ export const AccountPage: React.FC = () => {
                     <span className="text-[10px] text-[#285A3C] font-semibold flex items-center gap-0.5 mt-1">
                       Manage Addresses →
                     </span>
-                  </div>
+                  </button>
 
                   <div className="bg-white p-4 rounded-xl border border-[#D8C7B5] shadow-xs">
                     <div className="flex items-center justify-between text-[#285A3C]">

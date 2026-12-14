@@ -68,7 +68,7 @@ export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { addToCart, toggleWishlist, isInWishlist, showToast, user, siteSettings } = useStore();
+  const { addToCart, toggleWishlist, isInWishlist, showToast, user, siteSettings, catalogVersion } = useStore();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
@@ -110,6 +110,10 @@ export const ProductDetailPage: React.FC = () => {
     setReviews([]);
     setQuantity(1);
     setKidsSizeChartOpen(false);
+    setReviewFormOpen(false);
+    setReviewMessage(null);
+    setPincodeResult(null);
+    setPincodeError(null);
 
     if (!slug) {
       setLoading(false);
@@ -152,7 +156,7 @@ export const ProductDetailPage: React.FC = () => {
 
         Promise.all([
           productService.getRelatedProducts(live.categorySlug, live.id, 4),
-          productService.getProductReviews(live.id),
+          productService.getProductReviews(live.id, user?.id),
         ]).then(([related, prodReviews]) => {
           if (!isMounted) return;
           setRelatedProducts(related);
@@ -167,6 +171,22 @@ export const ProductDetailPage: React.FC = () => {
       isMounted = false;
     };
   }, [slug]);
+
+  // Real-time catalog refresh when admin/stock updates in background (preserves current color/size selection)
+  useEffect(() => {
+    if (!slug || catalogVersion === 0) return;
+    let isMounted = true;
+    void productService.getProductBySlug(slug).then((live) => {
+      if (!isMounted || !live) return;
+      setProduct(live);
+      void productService.getProductReviews(live.id, user?.id).then((prodReviews) => {
+        if (isMounted) setReviews(prodReviews);
+      });
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [slug, catalogVersion, user?.id]);
 
   // Synchronize color selection when the URL query parameter ?color= changes
   const queryColorParam = searchParams.get('color');
@@ -484,8 +504,11 @@ export const ProductDetailPage: React.FC = () => {
         })
         .catch(() => { });
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      showToast('Link copied to clipboard!');
+      navigator.clipboard?.writeText(window.location.href).then(() => {
+        showToast('Link copied to clipboard!');
+      }).catch(() => {
+        showToast('Could not copy link automatically.', 'info');
+      });
     }
   };
 

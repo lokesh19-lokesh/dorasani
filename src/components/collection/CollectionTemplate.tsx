@@ -184,7 +184,7 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
   bannerImage,
   seo,
 }) => {
-  const { siteSettings, storeCategories } = useStore();
+  const { siteSettings, storeCategories, catalogVersion } = useStore();
   const [liveProducts, setLiveProducts] = useState<Product[]>(products);
   const [liveSubCategories, setLiveSubCategories] = useState<SubCategory[] | undefined>(
     subCategories
@@ -316,7 +316,7 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [categorySlug, selectedSubCategorySlug, isFestive, isNew, isBestseller]);
+  }, [categorySlug, selectedSubCategorySlug, isFestive, isNew, isBestseller, catalogVersion]);
 
   // Keep Explore Categories synchronized with live DB categories & admin updates
   useEffect(() => {

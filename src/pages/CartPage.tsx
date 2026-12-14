@@ -4,7 +4,12 @@ import { Trash2, Tag, ShieldCheck, ArrowRight, Check, ShoppingBag, AlertCircle }
 import { useStore } from '../context/StoreContext';
 import { SeoHead } from '../components/common/SeoHead';
 import { OptimizedPicture } from '../components/common/OptimizedPicture';
-import { getColorImage, getStockStatusMeta } from '../types';
+import {
+  getColorImage,
+  getStockStatusMeta,
+  resolveCartItemUnitPrice,
+  resolveProductVariantStock,
+} from '../types';
 
 export const CartPage: React.FC = () => {
   const {
@@ -37,8 +42,13 @@ export const CartPage: React.FC = () => {
 
   const selectedItems = cart.filter((i) => i.selected);
   const stockIssueItems = selectedItems.filter((item) => {
+    const resolvedStock = resolveProductVariantStock(
+      item.product,
+      item.selectedColor,
+      item.selectedSize
+    );
     const meta = getStockStatusMeta(
-      item.product.stock,
+      resolvedStock !== undefined ? resolvedStock : item.product.stock,
       item.product.inStock ? 'active' : 'out_of_stock'
     );
     return meta.isOutOfStock || item.quantity > meta.qty;
@@ -131,12 +141,23 @@ export const CartPage: React.FC = () => {
                     item.product.fabric || item.product.category,
                     item.product.blouseIncluded ? 'With Blouse Piece' : null,
                   ].filter(Boolean);
+                  const resolvedStock = resolveProductVariantStock(
+                    item.product,
+                    item.selectedColor,
+                    item.selectedSize
+                  );
                   const stockMeta = getStockStatusMeta(
-                    item.product.stock,
+                    resolvedStock !== undefined ? resolvedStock : item.product.stock,
                     item.product.inStock ? 'active' : 'out_of_stock'
                   );
                   const isAvailable = item.product.inStock && !stockMeta.isOutOfStock;
                   const exceedsStock = isAvailable && item.quantity > stockMeta.qty;
+                  const unitPrice = resolveCartItemUnitPrice(
+                    item.product,
+                    item.selectedColor,
+                    item.selectedSize
+                  );
+                  const unitMrp = item.product.mrp > unitPrice ? item.product.mrp : unitPrice;
 
                   return (
                     <div
@@ -193,11 +214,11 @@ export const CartPage: React.FC = () => {
                       <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F5EAE2]">
                         <div className="text-right">
                           <span className="text-xs sm:text-sm font-bold text-[#1A3B2B] block">
-                            ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
+                            ₹{(unitPrice * item.quantity).toLocaleString('en-IN')}
                           </span>
-                          {item.product.mrp > item.product.price && (
+                          {unitMrp > unitPrice && (
                             <span className="text-[10px] text-[#8E9B92] line-through block">
-                              ₹{(item.product.mrp * item.quantity).toLocaleString('en-IN')}
+                              ₹{(unitMrp * item.quantity).toLocaleString('en-IN')}
                             </span>
                           )}
                         </div>

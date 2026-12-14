@@ -78,14 +78,14 @@ export type Database = {
                   ]
                 },"cart_items": {
                   Row: {
-                    "cart_id": string,"created_at": string | null,"id": string,"product_id": string,"quantity": number,"selected": boolean | null,"updated_at": string | null,"variant_id": string | null
+                    "cart_id": string,"created_at": string | null,"id": string,"product_id": string,"quantity": number,"selected": boolean | null,"selected_size": string | null,"updated_at": string | null,"variant_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cart_id": string,"created_at"?: string | null,"id"?: string,"product_id": string,"quantity"?: number,"selected"?: boolean | null,"updated_at"?: string | null,"variant_id"?: string | null
+                    "cart_id": string,"created_at"?: string | null,"id"?: string,"product_id": string,"quantity"?: number,"selected"?: boolean | null,"selected_size"?: string | null,"updated_at"?: string | null,"variant_id"?: string | null
                   }
                   Update: {
-                    "cart_id"?: string,"created_at"?: string | null,"id"?: string,"product_id"?: string,"quantity"?: number,"selected"?: boolean | null,"updated_at"?: string | null,"variant_id"?: string | null
+                    "cart_id"?: string,"created_at"?: string | null,"id"?: string,"product_id"?: string,"quantity"?: number,"selected"?: boolean | null,"selected_size"?: string | null,"updated_at"?: string | null,"variant_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -794,6 +794,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "admin_adjust_stock":
+{ Args: { "p_delta"?: number | null,"p_exact_qty"?: number | null,"p_notes"?: string | null,"p_product_id": string,"p_reason"?: string | null }; Returns: Json
+                           },
+            "admin_set_user_role":
+{ Args: { "p_new_role": string,"p_target_user_id": string }; Returns: Json
+                           },
             "get_my_role_info":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

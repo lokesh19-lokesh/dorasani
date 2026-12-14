@@ -1,15 +1,15 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin } from '../_shared/supabaseClient.ts';
 
 const DEFAULT_RECIPIENT_EMAIL = 'dorasanisarees@gmail.com';
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
+function jsonResponse(body: Record<string, unknown>, status = 200, req?: Request | null) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...corsHeaders,
+      ...getCorsHeaders(req),
       'Content-Type': 'application/json',
     },
   });
@@ -20,7 +20,8 @@ function escapeHtml(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function isValidEmail(email: string): boolean {
@@ -240,17 +241,17 @@ async function trySendViaWebhook(params: {
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
-      return jsonResponse({ error: 'Invalid contact payload.' }, 400);
+      return jsonResponse({ error: 'Invalid contact payload.' }, 400, req);
     }
 
     const cleanName = String(body.fullName || body.full_name || body.name || '').trim();
@@ -258,17 +259,17 @@ serve(async (req: Request) => {
     const cleanSubject = String(body.subject || '').trim();
     const cleanMessage = String(body.message || '').trim();
 
-    if (!cleanName || cleanName.length < 2) {
-      return jsonResponse({ error: 'Please enter your name.' }, 400);
+    if (!cleanName || cleanName.length < 2 || cleanName.length > 120) {
+      return jsonResponse({ error: 'Please enter a valid name (2-120 characters).' }, 400, req);
     }
-    if (!isValidEmail(cleanEmail)) {
-      return jsonResponse({ error: 'Please enter a valid email address.' }, 400);
+    if (cleanEmail.length > 180 || !isValidEmail(cleanEmail)) {
+      return jsonResponse({ error: 'Please enter a valid email address.' }, 400, req);
     }
-    if (!cleanSubject) {
-      return jsonResponse({ error: 'Please enter a subject.' }, 400);
+    if (!cleanSubject || cleanSubject.length > 200) {
+      return jsonResponse({ error: 'Please enter a valid subject (max 200 characters).' }, 400, req);
     }
-    if (!cleanMessage) {
-      return jsonResponse({ error: 'Please enter your message.' }, 400);
+    if (!cleanMessage || cleanMessage.length < 5 || cleanMessage.length > 5000) {
+      return jsonResponse({ error: 'Please enter a message (5-5000 characters).' }, 400, req);
     }
 
     const admin = getSupabaseAdmin();
@@ -286,7 +287,7 @@ serve(async (req: Request) => {
       .single();
 
     if (insertError) {
-      return jsonResponse({ error: 'Could not save your inquiry right now. Please try again.' }, 500);
+      return jsonResponse({ error: 'Could not save your inquiry right now. Please try again.' }, 500, req);
     }
 
     const inquiryId = insertedRow?.id ? String(insertedRow.id) : '';
@@ -340,19 +341,22 @@ serve(async (req: Request) => {
       }
     }
 
-    return jsonResponse({
-      success: true,
-      saved: true,
-      id: inquiryId,
-      recipient: DEFAULT_RECIPIENT_EMAIL,
-      emailSent: emailResult.sent,
-      provider: emailResult.provider,
-      emailError: emailResult.error || null,
-    });
-  } catch (err: any) {
     return jsonResponse(
-      { error: err?.message || 'Unexpected error while submitting contact inquiry.' },
-      500
+      {
+        success: true,
+        saved: true,
+        id: inquiryId,
+        emailSent: emailResult.sent,
+      },
+      200,
+      req
+    );
+  } catch (err) {
+    console.error('[submit-contact] Error:', err);
+    return jsonResponse(
+      { error: 'Unexpected error while submitting contact inquiry.' },
+      500,
+      req
     );
   }
 });

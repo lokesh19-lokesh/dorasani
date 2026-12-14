@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getDelhiveryRuntimeConfig, manifestDelhiveryShipmentForOrder } from '../_shared/delhivery.ts';
 import { getSupabaseAdmin, getSupabaseClient } from '../_shared/supabaseClient.ts';
 import {
@@ -10,20 +10,20 @@ import {
   getRazorpayConfig,
   jsonResponse,
   normalizePaymentMethod,
+  resolveCartItemVariants,
   upsertPaymentRecord,
   type NormalizedCartItem,
 } from '../_shared/razorpay.ts';
 
 const ALLOWED_METHODS = new Set(['razorpay', 'upi', 'card', 'netbanking', 'wallet', 'cod']);
-const ALLOWED_DELIVERY = new Set(['standard', 'express']);
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
@@ -57,34 +57,34 @@ serve(async (req: Request) => {
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
-      return jsonResponse({ error: 'Invalid checkout request payload.' }, 400);
+      return jsonResponse({ error: 'Invalid checkout request payload.' }, 400, req);
     }
 
-    const customerName = String(body.customerName || '').trim();
-    const customerEmail = String(body.customerEmail || '').trim().toLowerCase();
-    const customerPhone = String(body.customerPhone || '').trim();
+    const customerName = String(body.customerName || '').trim().slice(0, 120);
+    const customerEmail = String(body.customerEmail || '').trim().toLowerCase().slice(0, 180);
+    const customerPhone = String(body.customerPhone || '').trim().slice(0, 24);
     const billingAddress = body.billingAddress || body.shippingAddress;
     const shippingAddress = body.shippingAddress;
     const rawItems = Array.isArray(body.items) ? body.items : [];
-    const couponCode = body.couponCode ? String(body.couponCode).trim() : null;
+    const couponCode = body.couponCode ? String(body.couponCode).trim().slice(0, 64) : null;
     const paymentMethod = normalizePaymentMethod(body.paymentMethod, 'razorpay');
     const deliveryOption = 'standard';
-    const customerNotes = body.orderNotes ? String(body.orderNotes).trim() : null;
+    const customerNotes = body.orderNotes ? String(body.orderNotes).trim().slice(0, 1000) : null;
     const rawIdem =
       String(body.idempotencyKey || req.headers.get('idempotency-key') || '').trim() ||
       `idem-${crypto.randomUUID()}`;
 
     if (!rawItems.length) {
-      return jsonResponse({ error: 'Cart cannot be empty.' }, 400);
+      return jsonResponse({ error: 'Cart cannot be empty.' }, 400, req);
     }
     if (!customerName) {
-      return jsonResponse({ error: 'Customer full name is required.' }, 400);
+      return jsonResponse({ error: 'Customer full name is required.' }, 400, req);
     }
     if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-      return jsonResponse({ error: 'A valid email address is required.' }, 400);
+      return jsonResponse({ error: 'A valid email address is required.' }, 400, req);
     }
     if (customerPhone.replace(/\D/g, '').length < 10) {
-      return jsonResponse({ error: 'A valid 10-digit phone number is required.' }, 400);
+      return jsonResponse({ error: 'A valid 10-digit phone number is required.' }, 400, req);
     }
     if (
       !shippingAddress ||
@@ -93,21 +93,35 @@ serve(async (req: Request) => {
       !String(shippingAddress.state || '').trim() ||
       !/^\d{6}$/.test(String(shippingAddress.pincode || '').trim())
     ) {
-      return jsonResponse({ error: 'Please provide a complete valid shipping address and 6-digit PIN code.' }, 400);
+      return jsonResponse(
+        { error: 'Please provide a complete valid shipping address and 6-digit PIN code.' },
+        400,
+        req
+      );
     }
     if (!ALLOWED_METHODS.has(paymentMethod)) {
-      return jsonResponse({ error: 'Unsupported payment method selected.' }, 400);
+      return jsonResponse({ error: 'Unsupported payment method selected.' }, 400, req);
     }
 
-    const cartItems: NormalizedCartItem[] = rawItems.map((item: any) => ({
+    const parsedCartItems: NormalizedCartItem[] = rawItems.map((item: any) => ({
       product_id: String(item.productId || item.product?.id || '').trim(),
       variant_id: item.variantId ? String(item.variantId).trim() : null,
-      quantity: Math.max(1, Math.round(Number(item.quantity) || 1)),
+      quantity: Math.min(50, Math.max(1, Math.round(Number(item.quantity) || 1))),
+      size: item.selectedSize
+        ? String(item.selectedSize).trim().slice(0, 48)
+        : item.size
+        ? String(item.size).trim().slice(0, 48)
+        : null,
+      selected_color: item.selectedColor
+        ? String(item.selectedColor).trim().slice(0, 64)
+        : null,
     }));
 
-    if (cartItems.some((item) => !item.product_id)) {
-      return jsonResponse({ error: 'One or more cart items are invalid.' }, 400);
+    if (parsedCartItems.some((item) => !item.product_id)) {
+      return jsonResponse({ error: 'One or more cart items are invalid.' }, 400, req);
     }
+
+    const cartItems = await resolveCartItemVariants(admin, parsedCartItems);
 
     // Check live site_settings for COD availability before processing order totals
     let codEnabled = false;
@@ -132,23 +146,27 @@ serve(async (req: Request) => {
             'Cash on Delivery (COD) is not available at present. Please complete your order online via Razorpay (UPI, Cards, Net Banking, or Wallets).',
           code: 'COD_UNAVAILABLE',
         },
-        400
+        400,
+        req
       );
     }
 
     let summary;
     try {
-      summary = await computeServerCheckoutSummary(admin, cartItems, couponCode, deliveryOption);
+      summary = await computeServerCheckoutSummary(admin, cartItems, couponCode, deliveryOption, {
+        userId: resolvedUserId,
+        customerEmail,
+      });
     } catch (validationErr: any) {
       return jsonResponse(
         { error: validationErr?.message || 'Unable to validate cart totals.' },
-        400
+        400,
+        req
       );
     }
 
     // Branch 1: Cash on Delivery (only reachable when cod_enabled = true)
     if (paymentMethod === 'cod') {
-
       const { data: checkoutResult, error: checkoutError } = await admin.rpc(
         'process_checkout_atomic',
         {
@@ -175,7 +193,8 @@ serve(async (req: Request) => {
               checkoutResult?.error ||
               'Failed to place Cash on Delivery order.',
           },
-          400
+          400,
+          req
         );
       }
 
@@ -207,14 +226,18 @@ serve(async (req: Request) => {
 
       const fullOrder = await fetchFullOrderWithRelations(admin, orderId);
 
-      return jsonResponse({
-        success: true,
-        flow: 'cod',
-        orderId,
-        orderNumber,
-        total: totalInr,
-        order: fullOrder,
-      });
+      return jsonResponse(
+        {
+          success: true,
+          flow: 'cod',
+          orderId,
+          orderNumber,
+          total: totalInr,
+          order: fullOrder,
+        },
+        200,
+        req
+      );
     }
 
     // Branch 2: Razorpay Online Payment — verify server config and create a Razorpay Order
@@ -222,11 +245,11 @@ serve(async (req: Request) => {
     if (!keyId || !keySecret) {
       return jsonResponse(
         {
-          error:
-            'Razorpay is not configured on the server yet. Please set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Supabase Edge Function Secrets.',
+          error: 'Online payment gateway is temporarily unavailable. Please try again later.',
           code: 'RAZORPAY_NOT_CONFIGURED',
         },
-        503
+        503,
+        req
       );
     }
 
@@ -237,30 +260,45 @@ serve(async (req: Request) => {
             ? 'Online payments require a payable amount of at least ₹1. Please choose Cash on Delivery for zero-value orders.'
             : 'Online payments require a payable amount of at least ₹1.',
         },
-        400
+        400,
+        req
       );
     }
 
-    // Idempotency check on existing checkout session
-    const { data: existingSession } = await admin
+    // Scoped idempotency check: prevent cross-customer session disclosure
+    const { data: rawExistingSession } = await admin
       .from('checkout_sessions')
       .select('*')
       .eq('idempotency_key', rawIdem)
       .maybeSingle();
 
+    const sameActor =
+      rawExistingSession &&
+      ((resolvedUserId && rawExistingSession.user_id === resolvedUserId) ||
+        (!resolvedUserId &&
+          !rawExistingSession.user_id &&
+          String(rawExistingSession.customer_email || '').trim().toLowerCase() === customerEmail));
+
+    const existingSession = sameActor ? rawExistingSession : null;
+    const effectiveIdemKey = rawExistingSession && !sameActor ? `${rawIdem}-${crypto.randomUUID()}` : rawIdem;
+
     if (existingSession) {
       if (existingSession.status === 'paid' && existingSession.order_id) {
         const existingOrder = await fetchFullOrderWithRelations(admin, existingSession.order_id);
-        return jsonResponse({
-          success: true,
-          flow: 'razorpay',
-          alreadyPaid: true,
-          checkoutSessionId: existingSession.id,
-          orderId: existingSession.order_id,
-          orderNumber: existingOrder?.order_number,
-          total: existingSession.total_inr,
-          order: existingOrder,
-        });
+        return jsonResponse(
+          {
+            success: true,
+            flow: 'razorpay',
+            alreadyPaid: true,
+            checkoutSessionId: existingSession.id,
+            orderId: existingSession.order_id,
+            orderNumber: existingOrder?.order_number,
+            total: existingSession.total_inr,
+            order: existingOrder,
+          },
+          200,
+          req
+        );
       }
 
       if (
@@ -268,26 +306,30 @@ serve(async (req: Request) => {
         existingSession.razorpay_order_id &&
         existingSession.expected_amount_paise === summary.expectedAmountPaise
       ) {
-        return jsonResponse({
-          success: true,
-          flow: 'razorpay',
-          checkoutSessionId: existingSession.id,
-          keyId,
-          razorpayOrderId: existingSession.razorpay_order_id,
-          amountInPaise: existingSession.expected_amount_paise,
-          currency: existingSession.currency || 'INR',
-          subtotal: existingSession.subtotal_inr,
-          discount: existingSession.discount_inr,
-          shippingFee: existingSession.shipping_fee_inr,
-          total: existingSession.total_inr,
-          paymentGateway: {
-            provider: 'razorpay',
-            gatewayOrderId: existingSession.razorpay_order_id,
+        return jsonResponse(
+          {
+            success: true,
+            flow: 'razorpay',
+            checkoutSessionId: existingSession.id,
+            keyId,
+            razorpayOrderId: existingSession.razorpay_order_id,
             amountInPaise: existingSession.expected_amount_paise,
             currency: existingSession.currency || 'INR',
-            keyId,
+            subtotal: existingSession.subtotal_inr,
+            discount: existingSession.discount_inr,
+            shippingFee: existingSession.shipping_fee_inr,
+            total: existingSession.total_inr,
+            paymentGateway: {
+              provider: 'razorpay',
+              gatewayOrderId: existingSession.razorpay_order_id,
+              amountInPaise: existingSession.expected_amount_paise,
+              currency: existingSession.currency || 'INR',
+              keyId,
+            },
           },
-        });
+          200,
+          req
+        );
       }
     }
 
@@ -309,7 +351,7 @@ serve(async (req: Request) => {
     });
 
     if (!rzpOrder?.id) {
-      return jsonResponse({ error: 'Razorpay did not return a valid order ID.' }, 502);
+      return jsonResponse({ error: 'Razorpay did not return a valid order ID.' }, 502, req);
     }
 
     const nowIso = new Date().toISOString();
@@ -318,7 +360,7 @@ serve(async (req: Request) => {
     const sessionRecord = {
       id: sessionId,
       user_id: resolvedUserId,
-      idempotency_key: rawIdem,
+      idempotency_key: effectiveIdemKey,
       customer_name: customerName,
       customer_email: customerEmail,
       customer_phone: customerPhone,
@@ -349,31 +391,35 @@ serve(async (req: Request) => {
       : await admin.from('checkout_sessions').insert(sessionRecord);
 
     if (sessionErr) {
-      throw new Error(sessionErr.message || 'Failed to store Razorpay checkout session.');
+      throw new Error('Failed to store Razorpay checkout session.');
     }
 
-    return jsonResponse({
-      success: true,
-      flow: 'razorpay',
-      checkoutSessionId: sessionId,
-      keyId,
-      razorpayOrderId: rzpOrder.id,
-      amountInPaise: summary.expectedAmountPaise,
-      currency: 'INR',
-      subtotal: summary.subtotalInr,
-      discount: summary.discountInr,
-      shippingFee: summary.shippingFeeInr,
-      total: summary.totalInr,
-      paymentGateway: {
-        provider: 'razorpay',
-        gatewayOrderId: rzpOrder.id,
+    return jsonResponse(
+      {
+        success: true,
+        flow: 'razorpay',
+        checkoutSessionId: sessionId,
+        keyId,
+        razorpayOrderId: rzpOrder.id,
         amountInPaise: summary.expectedAmountPaise,
         currency: 'INR',
-        keyId,
+        subtotal: summary.subtotalInr,
+        discount: summary.discountInr,
+        shippingFee: summary.shippingFeeInr,
+        total: summary.totalInr,
+        paymentGateway: {
+          provider: 'razorpay',
+          gatewayOrderId: rzpOrder.id,
+          amountInPaise: summary.expectedAmountPaise,
+          currency: 'INR',
+          keyId,
+        },
       },
-    });
+      200,
+      req
+    );
   } catch (err: any) {
     console.error('[create-checkout] Error:', err);
-    return jsonResponse({ error: err?.message || 'Internal Server Error' }, 500);
+    return jsonResponse({ error: 'Unable to initialize checkout. Please try again.' }, 500, req);
   }
 });

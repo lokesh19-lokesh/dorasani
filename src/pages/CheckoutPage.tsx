@@ -22,7 +22,14 @@ import { useStore, type CheckoutStage } from '../context/StoreContext';
 import { SeoHead } from '../components/common/SeoHead';
 import { OptimizedPicture } from '../components/common/OptimizedPicture';
 import { delhiveryService } from '../services/delhiveryService';
-import { getColorImage, getStockStatusMeta, type Address, type DelhiveryServiceabilityResult } from '../types';
+import {
+  getColorImage,
+  getStockStatusMeta,
+  resolveCartItemUnitPrice,
+  resolveProductVariantStock,
+  type Address,
+  type DelhiveryServiceabilityResult,
+} from '../types';
 
 const INDIAN_STATE_CODE_MAP: Record<string, string> = {
   AP: 'Andhra Pradesh',
@@ -124,8 +131,14 @@ export const CheckoutPage: React.FC = () => {
 
   const selectedCartItems = cart.filter((i) => i.selected);
   const stockBlockedItems = selectedCartItems.filter((item) => {
+    const resolvedStock = resolveProductVariantStock(
+      item.product,
+      item.selectedColor,
+      item.selectedSize
+    );
+    const effectiveStock = resolvedStock !== undefined ? resolvedStock : item.product.stock;
     const meta = getStockStatusMeta(
-      item.product.stock,
+      effectiveStock,
       item.product.inStock ? 'active' : 'out_of_stock'
     );
     return meta.isOutOfStock || item.quantity > meta.qty;
@@ -234,7 +247,7 @@ export const CheckoutPage: React.FC = () => {
     if (selectedAddress?.streetAddress) {
       setFullName((prev) => prev || selectedAddress.fullName || '');
       setPhone((prev) => prev || selectedAddress.phone || '');
-      setAddressType((prev) => (streetAddress ? prev : selectedAddress.addressType || 'Home'));
+      setAddressType((prev) => prev || selectedAddress.addressType || 'Home');
       setStreetAddress((prev) => prev || selectedAddress.streetAddress || '');
       setCity((prev) => prev || selectedAddress.city || '');
       setStateName((prev) => prev || selectedAddress.state || '');
@@ -242,7 +255,7 @@ export const CheckoutPage: React.FC = () => {
       setLandmark((prev) => prev || selectedAddress.landmark || '');
       setActiveSavedAddressId((prev) => prev || selectedAddress.id);
     }
-  }, [selectedAddress, streetAddress]);
+  }, [selectedAddress]);
 
   const [pinServiceability, setPinServiceability] =
     useState<DelhiveryServiceabilityResult | null>(null);
@@ -310,6 +323,8 @@ export const CheckoutPage: React.FC = () => {
     }
   }, [isCodAvailable, paymentMethod]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const checkoutAttemptKeyRef = useRef<{ signature: string; key: string } | null>(null);
   const [checkoutStage, setCheckoutStage] = useState<CheckoutStage>('idle');
   const [prePaymentConfirmOpen, setPrePaymentConfirmOpen] = useState(false);
   const prePaymentDialogRef = useRef<HTMLDialogElement>(null);
@@ -389,8 +404,13 @@ export const CheckoutPage: React.FC = () => {
     if (hasStockBlockedItems) {
       const blockedNames = stockBlockedItems
         .map((i) => {
+          const resolvedStock = resolveProductVariantStock(
+            i.product,
+            i.selectedColor,
+            i.selectedSize
+          );
           const meta = getStockStatusMeta(
-            i.product.stock,
+            resolvedStock !== undefined ? resolvedStock : i.product.stock,
             i.product.inStock ? 'active' : 'out_of_stock'
           );
           return meta.isOutOfStock
@@ -400,6 +420,11 @@ export const CheckoutPage: React.FC = () => {
         .join(', ');
       setSubmitError(`Cannot place order because of stock changes: ${blockedNames}. Please update your cart first.`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (checkingPin) {
+      setSubmitError('Verifying PIN code serviceability — please wait a moment before proceeding.');
       return;
     }
 
@@ -434,6 +459,8 @@ export const CheckoutPage: React.FC = () => {
   };
 
   const executePlaceOrder = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setPrePaymentConfirmOpen(false);
     setSubmitError(null);
     setPaymentNotice(null);
@@ -452,6 +479,23 @@ export const CheckoutPage: React.FC = () => {
       });
     }
 
+    const attemptSignature = JSON.stringify({
+      items: selectedCartItems.map((i) => [i.product.id, i.selectedColor, i.selectedSize || '', i.quantity]),
+      pin: pincode.trim(),
+      street: streetAddress.trim(),
+      coupon: appliedCoupon?.code || '',
+      pay: isCodAvailable ? paymentMethod : 'razorpay',
+    });
+    if (
+      !checkoutAttemptKeyRef.current ||
+      checkoutAttemptKeyRef.current.signature !== attemptSignature
+    ) {
+      checkoutAttemptKeyRef.current = {
+        signature: attemptSignature,
+        key: `idem-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+      };
+    }
+
     setIsSubmitting(true);
     setCheckoutStage('creating_order');
     try {
@@ -461,6 +505,7 @@ export const CheckoutPage: React.FC = () => {
           paymentMethod: isCodAvailable ? paymentMethod : 'razorpay',
           orderNotes: orderNotes.trim() || undefined,
           customerEmail: email.trim(),
+          idempotencyKey: checkoutAttemptKeyRef.current.key,
           shippingAddress: {
             id: `addr-${Date.now()}`,
             addressType,
@@ -477,6 +522,7 @@ export const CheckoutPage: React.FC = () => {
       );
 
       if (res.success && res.order) {
+        checkoutAttemptKeyRef.current = null;
         navigate(`/order-confirmation/${res.order.orderNumber}`);
       } else if (res.cancelled) {
         setPaymentNotice({
@@ -489,6 +535,7 @@ export const CheckoutPage: React.FC = () => {
         });
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
+        checkoutAttemptKeyRef.current = null;
         const errMessage = res.error || 'Unable to place order right now. Please try again.';
         setPaymentNotice({
           type: 'error',
@@ -498,6 +545,7 @@ export const CheckoutPage: React.FC = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
       setCheckoutStage('idle');
     }
@@ -1374,7 +1422,7 @@ export const CheckoutPage: React.FC = () => {
 
           {/* Right Column: Order Summary */}
           <div className="lg:col-span-4 space-y-5">
-            <div className="bg-white rounded-xl border border-[#D8C7B5] p-5 sm:p-6 shadow-xs space-y-4 sticky top-24">
+            <div className="bg-white rounded-xl border border-[#D8C7B5] p-5 sm:p-6 shadow-xs space-y-4 lg:sticky lg:top-28">
               <div className="flex items-center justify-between pb-3 border-b border-[#D8C7B5]">
                 <h2 className="font-cinzel-royal font-bold text-sm text-[#1A3B2B] uppercase tracking-wide">
                   Order Summary ({selectedCartItems.length} items)
@@ -1386,12 +1434,22 @@ export const CheckoutPage: React.FC = () => {
 
               <div className="space-y-2.5 max-h-56 overflow-y-auto divide-y divide-[#F5EAE2]">
                 {selectedCartItems.map((item) => {
+                  const resolvedStock = resolveProductVariantStock(
+                    item.product,
+                    item.selectedColor,
+                    item.selectedSize
+                  );
                   const stockMeta = getStockStatusMeta(
-                    item.product.stock,
+                    resolvedStock !== undefined ? resolvedStock : item.product.stock,
                     item.product.inStock ? 'active' : 'out_of_stock'
                   );
                   const isAvailable = item.product.inStock && !stockMeta.isOutOfStock;
                   const exceedsStock = isAvailable && item.quantity > stockMeta.qty;
+                  const unitPrice = resolveCartItemUnitPrice(
+                    item.product,
+                    item.selectedColor,
+                    item.selectedSize
+                  );
 
                   return (
                     <div key={item.id} className="pt-2 flex items-center justify-between text-xs gap-2">
@@ -1421,7 +1479,7 @@ export const CheckoutPage: React.FC = () => {
                         </div>
                       </div>
                       <span className="font-bold text-[#1A3B2B] shrink-0">
-                        ₹{(item.product.price * item.quantity).toLocaleString('en-IN')}
+                        ₹{(unitPrice * item.quantity).toLocaleString('en-IN')}
                       </span>
                     </div>
                   );
@@ -1547,7 +1605,7 @@ export const CheckoutPage: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isSubmitting || hasStockBlockedItems}
+                disabled={isSubmitting || hasStockBlockedItems || checkingPin}
                 className="w-full bg-[#285A3C] hover:bg-[#1E432D] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 px-4 rounded-lg font-bold text-xs sm:text-sm tracking-wide transition-all shadow-md flex items-center justify-center gap-2 min-h-[48px]"
               >
                 <Lock className="w-4 h-4 shrink-0" />

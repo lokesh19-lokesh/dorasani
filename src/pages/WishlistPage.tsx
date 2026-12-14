@@ -18,8 +18,11 @@ export const WishlistPage: React.FC = () => {
         url: window.location.href,
       }).catch(() => {});
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      showToast('Wishlist link copied to clipboard!');
+      navigator.clipboard?.writeText(window.location.href).then(() => {
+        showToast('Wishlist link copied to clipboard!');
+      }).catch(() => {
+        showToast('Could not copy link automatically.', 'info');
+      });
     }
   };
 
@@ -69,7 +72,7 @@ export const WishlistPage: React.FC = () => {
             {/* Left Items Grid */}
             <div className="lg:col-span-9 space-y-5">
               {/* Header Actions */}
-              <div className="flex items-center justify-between pb-3 border-b border-[#D8C7B5]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#D8C7B5]">
                 <span className="text-xs sm:text-sm font-semibold text-[#1A3B2B]">
                   {wishlist.length} Items in Wishlist
                 </span>

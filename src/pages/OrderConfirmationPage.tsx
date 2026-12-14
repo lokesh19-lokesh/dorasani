@@ -29,17 +29,21 @@ export const OrderConfirmationPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    if (localOrder || !orderId) {
+    if (!orderId) {
       setLoading(false);
       return;
     }
 
-    setLoading(true);
+    if (!localOrder) {
+      setLoading(true);
+    }
     checkoutService
       .lookupOrderByNumber(orderId)
       .then((live) => {
         if (!isMounted) return;
-        setFetchedOrder(live);
+        if (live) {
+          setFetchedOrder(live);
+        }
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -48,9 +52,9 @@ export const OrderConfirmationPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [orderId, localOrder]);
+  }, [orderId, localOrder?.id]);
 
-  const order = localOrder || fetchedOrder;
+  const order = fetchedOrder || localOrder;
 
   useEffect(() => {
     if (!order || order.status === 'cancelled' || order.status === 'refunded') return;

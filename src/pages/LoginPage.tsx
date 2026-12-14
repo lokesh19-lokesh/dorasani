@@ -5,6 +5,7 @@ import { useStore } from '../context/StoreContext';
 import { authService } from '../services/authService';
 import { SeoHead } from '../components/common/SeoHead';
 import { OptimizedPicture } from '../components/common/OptimizedPicture';
+import { sanitizeRedirectPath } from '../utils/urlSanitizer';
 
 type AuthMode = 'password' | 'magic' | 'forgot';
 
@@ -38,9 +39,10 @@ export const LoginPage: React.FC = () => {
   // If already authenticated (or returning from confirmation / magic link), route based on DB role
   useEffect(() => {
     if (!authLoading && user && !passwordRecoveryPending) {
-      if (redirectParam && redirectParam.startsWith('/')) {
-        if (!redirectParam.startsWith('/admin') || user.isAdmin) {
-          navigate(redirectParam, { replace: true });
+      if (redirectParam) {
+        const safeTarget = sanitizeRedirectPath(redirectParam, '/account');
+        if (!safeTarget.startsWith('/admin') || user.isAdmin) {
+          navigate(safeTarget, { replace: true });
           return;
         }
       }
@@ -64,9 +66,10 @@ export const LoginPage: React.FC = () => {
     try {
       const result = await login(email, password);
       if (result.success) {
-        if (redirectParam && redirectParam.startsWith('/')) {
-          if (!redirectParam.startsWith('/admin') || result.isAdmin) {
-            navigate(redirectParam, { replace: true });
+        if (redirectParam) {
+          const safeTarget = sanitizeRedirectPath(redirectParam, '/account');
+          if (!safeTarget.startsWith('/admin') || result.isAdmin) {
+            navigate(safeTarget, { replace: true });
             return;
           }
         }
@@ -445,7 +448,10 @@ export const LoginPage: React.FC = () => {
 
           <p className="text-center text-xs text-[#4F6355] mt-6 pt-4 border-t border-[#E8DCCF]">
             New to DORASANI?{' '}
-            <Link to="/register" className="text-[#285A3C] font-bold hover:underline">
+            <Link
+              to={redirectParam ? `/register?redirect=${encodeURIComponent(sanitizeRedirectPath(redirectParam, '/account'))}` : '/register'}
+              className="text-[#285A3C] font-bold hover:underline"
+            >
               Create an Account
             </Link>
           </p>

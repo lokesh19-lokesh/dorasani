@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin, getSupabaseClient } from '../_shared/supabaseClient.ts';
 import {
   calculateDelhiveryRates,
@@ -20,18 +20,16 @@ import { fetchFullOrderWithRelations, jsonResponse } from '../_shared/razorpay.t
 const ALLOWED_ROLES = [
   'super_admin',
   'admin',
-  'catalog_manager',
-  'inventory_manager',
   'order_manager',
 ];
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
@@ -45,7 +43,7 @@ serve(async (req: Request) => {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      return jsonResponse({ error: 'Unauthorized. Admin sign-in required.' }, 401);
+      return jsonResponse({ error: 'Unauthorized. Admin sign-in required.' }, 401, req);
     }
 
     // Verify admin role (supports user_roles and admin_emails allowlist)
@@ -75,12 +73,12 @@ serve(async (req: Request) => {
     }
 
     if (!hasAdminAccess) {
-      return jsonResponse({ error: 'Forbidden. Admin privileges required.' }, 403);
+      return jsonResponse({ error: 'Forbidden. Order management privileges required.' }, 403, req);
     }
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
-      return jsonResponse({ error: 'Invalid request body.' }, 400);
+      return jsonResponse({ error: 'Invalid request body.' }, 400, req);
     }
 
     const action = String(body.action || '').trim().toLowerCase();
@@ -294,18 +292,16 @@ serve(async (req: Request) => {
           .update(updateFields)
           .in('order_id', targetOrderIds)
           .is('cancelled_at', null);
-      } else {
-        await admin
-          .from('shipments')
-          .update(updateFields)
-          .is('cancelled_at', null)
-          .is('pickup_scheduled_date', null);
       }
 
-      return jsonResponse({
-        success: true,
-        ...pickupRes,
-      });
+      return jsonResponse(
+        {
+          success: true,
+          ...pickupRes,
+        },
+        200,
+        req
+      );
     }
 
     if (action === 'cancel_shipment') {
@@ -314,6 +310,7 @@ serve(async (req: Request) => {
       const reason = String(body.reason || 'Cancelled by store admin').trim();
 
       let shipmentRow: any = null;
+      let orderRowByTracking: any = null;
       if (waybill) {
         const { data } = await admin
           .from('shipments')
@@ -334,17 +331,30 @@ serve(async (req: Request) => {
         waybill = String(shipmentRow?.tracking_number || '').trim();
       }
 
-      if (!waybill && orderId) {
+      if (!shipmentRow && orderId) {
         const { data: ord } = await admin
           .from('orders')
-          .select('tracking_id')
+          .select('id, tracking_id')
           .eq('id', orderId)
           .maybeSingle();
-        waybill = String(ord?.tracking_id || '').trim();
+        orderRowByTracking = ord;
+        if (!waybill) {
+          waybill = String(ord?.tracking_id || '').trim();
+        }
+      } else if (!shipmentRow && waybill) {
+        const { data: ord } = await admin
+          .from('orders')
+          .select('id, tracking_id')
+          .eq('tracking_id', waybill)
+          .maybeSingle();
+        orderRowByTracking = ord;
       }
 
       if (!waybill) {
-        return jsonResponse({ error: 'Waybill is required to cancel Delhivery AWB.' }, 400);
+        return jsonResponse({ error: 'Waybill is required to cancel Delhivery AWB.' }, 400, req);
+      }
+      if (!shipmentRow && !orderRowByTracking) {
+        return jsonResponse({ error: 'No matching store shipment found for this AWB.' }, 404, req);
       }
 
       const cancelResp = await cancelDelhiveryShipment(config, waybill);
@@ -552,10 +562,10 @@ serve(async (req: Request) => {
       });
     }
 
-    return jsonResponse({ error: `Unsupported action "${action}".` }, 400);
+    return jsonResponse({ error: `Unsupported action "${action}".` }, 400, req);
   } catch (err: any) {
     console.error('[delhivery-shipping] Error:', err);
-    return jsonResponse({ error: err?.message || 'Delhivery shipping request failed.' }, 500);
+    return jsonResponse({ error: 'Delhivery shipping request failed.' }, 500, req);
   }
 });
 

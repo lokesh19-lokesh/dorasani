@@ -1,4 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { broadcastCacheInvalidation } from './realtimeService';
+import { sanitizeMediaUrl, sanitizeSafeUrl } from '../utils/urlSanitizer';
 import {
   DEFAULT_SITE_SETTINGS,
   normalizeExploreCategoriesConfig,
@@ -14,6 +16,9 @@ import {
   type ProductReview,
   type SiteSettings,
 } from '../types';
+
+export const PUBLIC_PRODUCT_COLUMNS =
+  'id, slug, sku, category_id, title, subtitle, description, short_description, product_type, fabric, occasion, weaving_style, care_instructions, blouse_included, saree_length, color_description, price_inr, mrp_inr, discount_percent, stock_quantity, in_stock, status, is_new, is_featured, is_bestseller, is_festive, rating, reviews_count, sold_count, specifications, created_at, updated_at' as const;
 
 export interface ProductFilters {
   categorySlug?: string;
@@ -58,6 +63,7 @@ const SESSION_CACHE_PREFIX = 'dorasani_swr_v1:';
 
 const responseCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
+let cacheEpoch = 0;
 
 function readSessionCache<T>(key: string): CacheEntry<T> | undefined {
   if (typeof window === 'undefined') return undefined;
@@ -83,7 +89,11 @@ function writeSessionCache<T>(key: string, entry: CacheEntry<T>): void {
   }
 }
 
-export function invalidateStorefrontCache(prefix?: string): void {
+export function invalidateStorefrontCache(prefix?: string, broadcast: boolean = true): void {
+  cacheEpoch += 1;
+  if (broadcast) {
+    broadcastCacheInvalidation(prefix);
+  }
   if (!prefix) {
     responseCache.clear();
     inFlightRequests.clear();
@@ -157,10 +167,11 @@ async function withCache<T>(
 
   const refreshInBackground = () => {
     if (inFlightRequests.has(key)) return inFlightRequests.get(key) as Promise<T>;
+    const startEpoch = cacheEpoch;
     const req = (async () => {
       try {
         const { value, cacheable } = await fetcher();
-        if (cacheable && ttlMs > 0) {
+        if (cacheable && ttlMs > 0 && cacheEpoch === startEpoch) {
           const t = Date.now();
           const entry: CacheEntry<T> = {
             value,
@@ -232,7 +243,7 @@ function buildProductsCacheKey(filters: ProductFilters): string {
 }
 
 function sanitizeFilterTerm(value: string): string {
-  return value.trim().replace(/[,%()]/g, ' ').replace(/\s+/g, ' ').trim();
+  return value.trim().replace(/[,%*_()\\]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function collectDescendantIds(
@@ -486,7 +497,9 @@ export function mapDatabaseToProduct(row: any, media: any[] = [], variants: any[
       ...baseImages,
       ...colors.flatMap((c) => c.images || (c.image ? [c.image] : [])),
     ])
-  );
+  )
+    .map((u) => sanitizeMediaUrl(u))
+    .filter(Boolean);
   const safeImages =
     allImages.length > 0 ? allImages : ['/assets/products/kanjivaram_silk_saree.jpg'];
 
@@ -605,7 +618,7 @@ export const productService = {
           .from('products')
           .select(
             `
-          *,
+          ${PUBLIC_PRODUCT_COLUMNS},
           categories:category_id (id, name, slug, parent_id),
           product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
           product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
@@ -804,7 +817,7 @@ export const productService = {
           .from('products')
           .select(
             `
-          *,
+          ${PUBLIC_PRODUCT_COLUMNS},
           categories:category_id (id, name, slug),
           product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
           product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
@@ -826,6 +839,36 @@ export const productService = {
         return { value: null, cacheable: false };
       }
     });
+  },
+
+  // Fetch latest catalog product records by IDs (for live cart/wishlist price and stock sync)
+  async getProductsByIds(productIds: string[]): Promise<Product[]> {
+    const cleanIds = Array.from(new Set(productIds.filter((id) => Boolean(id))));
+    if (!isSupabaseConfigured || cleanIds.length === 0) return [];
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select(
+          `
+          ${PUBLIC_PRODUCT_COLUMNS},
+          categories:category_id (id, name, slug),
+          product_media (id, url, alt_text, title, display_order, is_primary, variant_id),
+          product_variants (id, variant_name, color_name, color_hex, size, sku, stock_quantity, price_adjustment_inr, is_active)
+        `
+        )
+        .in('id', cleanIds);
+      if (error || !data) return [];
+      const mapped = data.map((row: any) =>
+        mapDatabaseToProduct(row, row.product_media || [], row.product_variants || [])
+      );
+      for (const prod of mapped) {
+        seedProductCacheEntry(prod);
+      }
+      return mapped;
+    } catch (err) {
+      console.error('Failed to refresh products by IDs:', err);
+      return [];
+    }
   },
 
   // Fetch related active products from the database
@@ -1006,9 +1049,21 @@ export const productService = {
   },
 
   // Fetch reviews visible to current viewer via RLS (approved + author's own pending reviews)
-  async getProductReviews(productId: string): Promise<ProductReview[]> {
+  async getProductReviews(productId: string, viewerId?: string | null): Promise<ProductReview[]> {
     if (!isSupabaseConfigured || !productId) return [];
-    return withCache(`product_reviews:${productId}`, REVIEWS_CACHE_TTL_MS, async () => {
+    let resolvedViewerId = viewerId || null;
+    if (!resolvedViewerId) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        resolvedViewerId = data?.session?.user?.id || null;
+      } catch {
+        resolvedViewerId = null;
+      }
+    }
+    return withCache(
+      `product_reviews:${productId}:${resolvedViewerId || 'anon'}`,
+      REVIEWS_CACHE_TTL_MS,
+      async () => {
       try {
         const { data, error } = await supabase
           .from('product_reviews')
@@ -1188,7 +1243,7 @@ export const productService = {
           if (GENERIC_SOCIAL_PLACEHOLDERS.has(raw.replace(/\/+$/, '').toLowerCase())) {
             return fallback;
           }
-          return raw;
+          return sanitizeSafeUrl(raw, fallback);
         };
 
         return {

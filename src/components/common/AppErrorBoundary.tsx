@@ -62,6 +62,14 @@ export class AppErrorBoundary extends React.Component<
     window.location.reload();
   };
 
+  handleRetry = (): void => {
+    this.setState({
+      hasError: false,
+      isChunkError: false,
+      errorMessage: '',
+    });
+  };
+
   handleGoHome = (): void => {
     window.location.assign('/');
   };
@@ -98,6 +106,15 @@ export class AppErrorBoundary extends React.Component<
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Refresh Page</span>
             </button>
+            {!this.state.isChunkError && (
+              <button
+                type="button"
+                onClick={this.handleRetry}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D8C7B5] hover:bg-[#FAF5EE] text-[#1A3B2B] text-xs font-semibold transition-colors"
+              >
+                <span>Try Again</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={this.handleGoHome}

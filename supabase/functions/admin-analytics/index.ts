@@ -1,11 +1,18 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin, getSupabaseClient } from '../_shared/supabaseClient.ts';
 
 serve(async (req: Request) => {
+  const headers = { ...getCorsHeaders(req), 'Content-Type': 'application/json' };
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
+  }
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers,
+    });
   }
 
   try {
@@ -17,12 +24,12 @@ serve(async (req: Request) => {
     if (userError || !user) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized. Sign in required.' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 401, headers }
       );
     }
 
-    // Verify admin role (supports users with multiple role rows and admin_emails allowlist)
-    const allowedRoles = ['super_admin', 'admin', 'catalog_manager', 'inventory_manager', 'order_manager'];
+    // Verify scoped admin role (supports users with multiple role rows and admin_emails allowlist)
+    const allowedRoles = ['super_admin', 'admin', 'order_manager'];
     const { data: roleRows, error: roleError } = await admin
       .from('user_roles')
       .select('role')
@@ -52,21 +59,25 @@ serve(async (req: Request) => {
     if (!hasAdminAccess) {
       return new Response(
         JSON.stringify({ error: 'Forbidden. Admin privileges required.' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { status: 403, headers }
       );
     }
 
-    // Fetch analytical aggregates
+    // Fetch full analytical aggregates
     const [ordersRes, lowStockRes, topSellersRes, couponsRes] = await Promise.all([
       admin
         .from('orders')
-        .select('id, total_inr, order_status, payment_status, admin_notes, created_at, refunds (id, status, notes), order_status_history (new_status)')
+        .select('id, order_number, total_inr, order_status, payment_status, admin_notes, created_at, refunds (id, status, notes), order_status_history (new_status)')
         .order('created_at', { ascending: false })
-        .limit(200),
+        .limit(10000),
       admin.from('products').select('id, title, stock_quantity, sku, mrp_inr, price_inr').filter('stock_quantity', 'lte', 5).limit(20),
       admin.from('products').select('id, title, sold_count, price_inr').order('sold_count', { ascending: false }).limit(10),
       admin.from('coupons').select('code, used_count, discount_value, is_active')
     ]);
+
+    if (ordersRes.error) {
+      throw new Error('Orders query failed');
+    }
 
     const orders = ordersRes.data || [];
     const isOrderCancelledOrRefunded = (o: any): boolean => {
@@ -106,12 +117,13 @@ serve(async (req: Request) => {
         recentOrders: orders.slice(0, 10),
         generatedAt: new Date().toISOString()
       }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 200, headers }
     );
-  } catch (err: any) {
+  } catch (err) {
+    console.error('[admin-analytics] Error:', err);
     return new Response(
-      JSON.stringify({ error: err.message || 'Analytics calculation failed' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: 'Analytics calculation failed' }),
+      { status: 500, headers }
     );
   }
 });

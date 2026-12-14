@@ -81,6 +81,25 @@ async function extractDelhiveryFunctionError(
   return fallback;
 }
 
+async function getRefreshedAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    let accessToken = sessionData?.session?.access_token;
+    const expiresAt = sessionData?.session?.expires_at ?? 0;
+    if (!accessToken || (expiresAt > 0 && expiresAt * 1000 < Date.now() + 60_000)) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      accessToken = refreshed?.session?.access_token || accessToken;
+    }
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+  } catch {
+    // Fallback to default Supabase client headers
+  }
+  return headers;
+}
+
 export const delhiveryService = {
   async checkServiceability(
     pincode: string,
@@ -166,6 +185,7 @@ export const delhiveryService = {
         action: 'test_connection',
         originPincode,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.ok) {
@@ -202,6 +222,7 @@ export const delhiveryService = {
         action: 'calculate_rates',
         ...params,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {
@@ -238,6 +259,7 @@ export const delhiveryService = {
         action: 'create_shipment',
         ...params,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {
@@ -263,6 +285,7 @@ export const delhiveryService = {
         action: 'get_label',
         ...params,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {
@@ -297,6 +320,7 @@ export const delhiveryService = {
         action: 'schedule_pickup',
         ...params,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {
@@ -326,6 +350,7 @@ export const delhiveryService = {
         action: 'cancel_shipment',
         ...params,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {
@@ -356,6 +381,7 @@ export const delhiveryService = {
         action: 'sync_tracking',
         ...params,
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {
@@ -382,6 +408,7 @@ export const delhiveryService = {
       body: {
         action: 'sync_tracking',
       },
+      headers: await getRefreshedAuthHeaders(),
     });
 
     if (error || !data?.success) {

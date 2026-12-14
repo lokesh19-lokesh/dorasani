@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin, getSupabaseClient } from '../_shared/supabaseClient.ts';
 import {
   buildDelhiveryTrackingUrl,
@@ -16,9 +16,8 @@ import { jsonResponse } from '../_shared/razorpay.ts';
 const ALLOWED_ADMIN_ROLES = [
   'super_admin',
   'admin',
-  'catalog_manager',
-  'inventory_manager',
   'order_manager',
+  'support_agent',
 ];
 
 function sanitizeShipmentsForPublic(shipments: unknown): any[] {
@@ -86,7 +85,6 @@ function redactOrderForPublic(order: any) {
           quantity: item.quantity,
           unit_price_inr: item.unit_price_inr,
           total_price_inr: item.total_price_inr,
-          product_snapshot: item.product_snapshot,
         }))
       : [],
     shipments: sanitizeShipmentsForPublic(order.shipments),
@@ -94,9 +92,7 @@ function redactOrderForPublic(order: any) {
       ? order.refunds.map((r: any) => ({
           id: r.id,
           amount_inr: r.amount_inr,
-          refund_reference: r.refund_reference || null,
           status: r.status || 'initiated',
-          notes: r.notes || null,
           created_at: r.created_at,
         }))
       : [],
@@ -110,6 +106,27 @@ function redactOrderForPublic(order: any) {
         }))
       : [],
     payments: [],
+  };
+}
+
+function redactOrderForOwner(order: any) {
+  return {
+    ...order,
+    admin_notes: undefined,
+    cancelled_by: undefined,
+    payments: Array.isArray(order.payments)
+      ? order.payments.map((p: any) => ({
+          id: p.id,
+          provider: p.provider,
+          provider_order_id: p.provider_order_id,
+          provider_payment_id: p.provider_payment_id,
+          amount_inr: p.amount_inr,
+          currency: p.currency,
+          status: p.status,
+          created_at: p.created_at,
+          updated_at: p.updated_at,
+        }))
+      : [],
   };
 }
 
@@ -180,11 +197,11 @@ function buildPublicTrackingSummary(
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
   if (req.method !== 'GET' && req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed' }, 405);
+    return jsonResponse({ error: 'Method not allowed' }, 405, req);
   }
 
   try {
@@ -207,7 +224,7 @@ serve(async (req: Request) => {
     } else {
       const body = await req.json().catch(() => null);
       if (!body || typeof body !== 'object') {
-        return jsonResponse({ error: 'Invalid tracking request payload.' }, 400);
+        return jsonResponse({ error: 'Invalid tracking request payload.' }, 400, req);
       }
       orderNumberInput = String(body.orderNumber || '').trim();
       waybillInput = String(body.waybill || body.trackingId || '').trim();
@@ -217,7 +234,8 @@ serve(async (req: Request) => {
     if (!orderNumberInput && !waybillInput) {
       return jsonResponse(
         { error: 'Please enter an Order Number (e.g. DOR-...) or Tracking ID / AWB.' },
-        400
+        400,
+        req
       );
     }
 
@@ -255,16 +273,19 @@ serve(async (req: Request) => {
       isAdmin = false;
     }
 
-    // Look up matching order by order_number or tracking_id / shipments.tracking_number
+    // Look up matching order by exact order_number (no ILIKE wildcard oracle) or tracking_id / AWB
     let orderRow: any = null;
 
     if (orderNumberInput) {
-      const { data } = await admin
-        .from('orders')
-        .select('*, order_items (*), payments (*), shipments (*), refunds (*), order_status_history (*)')
-        .ilike('order_number', orderNumberInput)
-        .maybeSingle();
-      orderRow = data;
+      const cleanOrderNumber = orderNumberInput.replace(/[%_\\]/g, '').toUpperCase();
+      if (cleanOrderNumber) {
+        const { data } = await admin
+          .from('orders')
+          .select('*, order_items (*), payments (*), shipments (*), refunds (*), order_status_history (*)')
+          .eq('order_number', cleanOrderNumber)
+          .maybeSingle();
+        orderRow = data;
+      }
     }
 
     const searchCode = waybillInput || orderNumberInput;
@@ -303,12 +324,16 @@ serve(async (req: Request) => {
       if (isAdmin && waybillInput && config.token) {
         const rawTracking = await trackDelhiveryWaybill(config, { waybill: waybillInput });
         if (rawTracking.found) {
-          return jsonResponse({
-            found: true,
-            redacted: false,
-            order: null,
-            tracking: buildPublicTrackingSummary(rawTracking, null, null, true),
-          });
+          return jsonResponse(
+            {
+              found: true,
+              redacted: false,
+              order: null,
+              tracking: buildPublicTrackingSummary(rawTracking, null, null, true),
+            },
+            200,
+            req
+          );
         }
       }
 
@@ -317,7 +342,8 @@ serve(async (req: Request) => {
           error:
             'We could not find an order matching that Order Number or Tracking AWB. Please double-check and try again.',
         },
-        404
+        404,
+        req
       );
     }
 
@@ -377,8 +403,9 @@ serve(async (req: Request) => {
             orderRow = refreshedOrder;
           }
         }
-      } catch (err: any) {
-        liveSyncWarning = err?.message || 'Unable to reach Delhivery live tracking right now.';
+      } catch (err) {
+        console.warn('[delhivery-track] Live sync warning:', err);
+        liveSyncWarning = 'Unable to reach Delhivery live tracking right now. Showing last synced status.';
       }
     }
 
@@ -390,22 +417,31 @@ serve(async (req: Request) => {
 
     const isOwner = Boolean(callerUserId && orderRow.user_id && orderRow.user_id === callerUserId);
     const isPrivileged = isAdmin || isOwner;
+    const responseOrder = isAdmin
+      ? orderRow
+      : isOwner
+      ? redactOrderForOwner(orderRow)
+      : redactOrderForPublic(orderRow);
 
-    return jsonResponse({
-      found: true,
-      redacted: !isPrivileged,
-      order: isPrivileged ? orderRow : redactOrderForPublic(orderRow),
-      tracking: buildPublicTrackingSummary(
-        liveTracking,
-        latestActiveShipment,
-        orderRow,
-        liveFetched
-      ),
-      ...(liveSyncWarning ? { liveSyncWarning } : {}),
-    });
+    return jsonResponse(
+      {
+        found: true,
+        redacted: !isPrivileged,
+        order: responseOrder,
+        tracking: buildPublicTrackingSummary(
+          liveTracking,
+          latestActiveShipment,
+          orderRow,
+          liveFetched
+        ),
+        ...(liveSyncWarning ? { liveSyncWarning } : {}),
+      },
+      200,
+      req
+    );
   } catch (err: any) {
     console.error('[delhivery-track] Error:', err);
-    return jsonResponse({ error: err?.message || 'Tracking lookup failed.' }, 500);
+    return jsonResponse({ error: 'Tracking lookup failed. Please try again.' }, 500, req);
   }
 });
 

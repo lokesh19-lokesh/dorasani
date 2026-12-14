@@ -24,7 +24,7 @@ import { extractShipmentCancellationInfo } from '../utils/orderCancellation';
 import type { Order } from '../types';
 
 export const TrackOrderPage: React.FC = () => {
-  const { orders, user, showToast } = useStore();
+  const { orders, user, showToast, catalogVersion } = useStore();
   const { orderId } = useParams<{ orderId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryOrderId = searchParams.get('order');
@@ -37,10 +37,18 @@ export const TrackOrderPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(Boolean(targetOrderId));
   const [refreshingScans, setRefreshingScans] = useState<boolean>(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const lookupSeqRef = React.useRef(0);
 
-  const runLiveLookup = async (queryTerm: string, isManualRefresh = false): Promise<Order | null> => {
+  const runLiveLookup = async (
+    queryTerm: string,
+    isManualRefresh = false,
+    signal?: { cancelled: boolean }
+  ): Promise<Order | null> => {
     const clean = queryTerm.trim().replace(/^#/, '');
     if (!clean) return null;
+
+    const seq = ++lookupSeqRef.current;
+    const isStale = () => Boolean(signal?.cancelled) || seq !== lookupSeqRef.current;
 
     if (isManualRefresh) {
       setRefreshingScans(true);
@@ -57,6 +65,8 @@ export const TrackOrderPage: React.FC = () => {
         refresh: true,
       });
 
+      if (isStale()) return null;
+
       if (res.order) {
         setCurrentOrder(res.order);
         setLiveTrackInfo(res.tracking);
@@ -65,6 +75,7 @@ export const TrackOrderPage: React.FC = () => {
       }
       return null;
     } catch (liveErr: any) {
+      if (isStale()) return null;
       const localMatch = orders.find(
         (o) =>
           o.orderNumber.toLowerCase() === clean.toLowerCase() ||
@@ -79,6 +90,7 @@ export const TrackOrderPage: React.FC = () => {
       }
 
       const remoteFallback = await checkoutService.lookupOrderByNumber(clean);
+      if (isStale()) return null;
       if (remoteFallback) {
         setCurrentOrder(remoteFallback);
         setLiveTrackInfo(null);
@@ -98,18 +110,20 @@ export const TrackOrderPage: React.FC = () => {
       }
       return null;
     } finally {
-      setLoading(false);
-      setRefreshingScans(false);
+      if (!signal?.cancelled) {
+        setLoading(false);
+        setRefreshingScans(false);
+      }
     }
   };
 
   useEffect(() => {
-    let isMounted = true;
+    const signal = { cancelled: false };
     setLookupError(null);
 
     if (targetOrderId) {
       setTrackingIdInput(targetOrderId);
-      runLiveLookup(targetOrderId, false);
+      void runLiveLookup(targetOrderId, false, signal);
     } else if (orders.length > 0) {
       const firstOrd = orders[0];
       setCurrentOrder(firstOrd);
@@ -120,7 +134,7 @@ export const TrackOrderPage: React.FC = () => {
         delhiveryService
           .trackOrderLive({ orderNumber: firstOrd.orderNumber, refresh: true })
           .then((res) => {
-            if (!isMounted || !res.order) return;
+            if (signal.cancelled || !res.order) return;
             setCurrentOrder(res.order);
             setLiveTrackInfo(res.tracking);
           })
@@ -133,9 +147,9 @@ export const TrackOrderPage: React.FC = () => {
     }
 
     return () => {
-      isMounted = false;
+      signal.cancelled = true;
     };
-  }, [targetOrderId, orders]);
+  }, [targetOrderId, orders, catalogVersion]);
 
   const isOrderNumberToken = (val?: string | null) => {
     const trimmed = String(val || '').trim();

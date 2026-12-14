@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import {
   DEFAULT_SITE_SETTINGS,
   getColorImage,
+  resolveCartItemUnitPrice,
   resolveProductVariantStock,
   type Product,
   type CartItem,
@@ -24,7 +25,12 @@ import {
 } from '../services/checkoutService';
 import { openRazorpayCheckout } from '../services/razorpayService';
 import { authService } from '../services/authService';
-import { productService } from '../services/productService';
+import { invalidateStorefrontCache, productService } from '../services/productService';
+import {
+  subscribeCacheBroadcast,
+  subscribeStorefrontRealtime,
+  type RealtimeConnectionStatus,
+} from '../services/realtimeService';
 import { userSyncService } from '../services/userSyncService';
 
 export type CheckoutStage =
@@ -105,10 +111,14 @@ interface StoreContextType {
   orders: Order[];
   refreshOrders: () => Promise<void>;
   placeOrder: (
-    orderData: Partial<Order> & { customerEmail?: string },
+    orderData: Partial<Order> & { customerEmail?: string; idempotencyKey?: string },
     onStageChange?: (stage: CheckoutStage) => void
   ) => Promise<{ success: boolean; cancelled?: boolean; order?: Order; error?: string }>;
   getOrder: (orderNumber: string) => Order | undefined;
+
+  // Realtime status
+  realtimeStatus: RealtimeConnectionStatus;
+  catalogVersion: number;
 
   // Toasts
   toasts: Toast[];
@@ -237,12 +247,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [availableCoupons, setAvailableCoupons] = useState<Coupon[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [storeCategories, setStoreCategories] = useState<Category[]>([]);
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeConnectionStatus>('idle');
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const hydrationSeqRef = useRef(0);
   const activeSyncedUserIdRef = useRef<string | null>(null);
   const skipNextCartSyncRef = useRef(false);
   const cartRef = useRef<CartItem[]>(cart);
   const wishlistRef = useRef<WishlistItem[]>(wishlist);
+  const toastTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   useEffect(() => {
     cartRef.current = cart;
@@ -317,9 +330,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'success') => {
     const id = Math.random().toString(36).substring(2, 9);
     setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(timer);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3400);
+    toastTimersRef.current.add(timer);
+  }, []);
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
   }, []);
 
   const hydrateAuthenticatedUser = useCallback(async (authUser: any): Promise<UserProfile | null> => {
@@ -365,16 +390,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isAdmin: roleInfo.isAdmin,
       };
 
-      // Idempotently merge any guest cart items with the user's Supabase cart
+      // Idempotently merge any guest cart items with the user's Supabase cart (preserving color + size)
       const localCart = cartRef.current || [];
       const mergedCartMap = new Map<string, CartItem>();
       for (const dbItem of dbCart) {
-        const key = `${dbItem.product.id}::${(dbItem.selectedColor || '').toLowerCase()}`;
+        const key = `${dbItem.product.id}::${(dbItem.selectedColor || '').toLowerCase()}::${(dbItem.selectedSize || 'Free Size').toLowerCase()}`;
         mergedCartMap.set(key, dbItem);
       }
       let cartNeedsDbSync = false;
       for (const guestItem of localCart) {
-        const key = `${guestItem.product.id}::${(guestItem.selectedColor || '').toLowerCase()}`;
+        const key = `${guestItem.product.id}::${(guestItem.selectedColor || '').toLowerCase()}::${(guestItem.selectedSize || 'Free Size').toLowerCase()}`;
         const existing = mergedCartMap.get(key);
         if (existing) {
           const maxQty = Math.max(existing.quantity, guestItem.quantity);
@@ -439,6 +464,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }));
         setAddresses(mappedAddresses);
         setSelectedAddress(mappedAddresses.find((a) => a.isDefault) || mappedAddresses[0]);
+      } else {
+        setAddresses([]);
+        setSelectedAddress(EMPTY_ADDRESS);
       }
 
       return hydratedUser;
@@ -500,8 +528,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         activeSyncedUserIdRef.current = null;
         if (event === 'SIGNED_OUT') {
           clearCachedRecentOrders();
+          invalidateStorefrontCache('product_reviews:');
           localStorage.removeItem('dorasani_cart');
           localStorage.removeItem('dorasani_wishlist');
+          localStorage.removeItem('dorasani_saved_addresses_v1');
           setCart([]);
           setWishlist([]);
         }
@@ -517,6 +547,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryPending(true);
         showToast('Verification successful. Please set your new password.', 'info');
+      }
+
+      if (event === 'TOKEN_REFRESHED' && activeSyncedUserIdRef.current === session.user.id) {
+        return;
       }
 
       // Defer Supabase DB queries outside the auth callback lock context
@@ -738,10 +772,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Coupon removed', 'info');
   };
 
-  // Calculations for active/selected items
+  // Calculations for active/selected items (includes Kids Wear size pricing & variant adjustment)
   const selectedCartItems = cart.filter((i) => i.selected);
   const subtotal = selectedCartItems.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) =>
+      sum + resolveCartItemUnitPrice(item.product, item.selectedColor, item.selectedSize) * item.quantity,
     0
   );
 
@@ -916,14 +951,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     hydrationSeqRef.current += 1;
     activeSyncedUserIdRef.current = null;
     if (isSupabaseConfigured) {
-      await authService.signOut().catch(() => {});
+      await authService.signOut().catch(() => { });
     }
     localStorage.removeItem('dorasani_user');
     localStorage.removeItem('dorasani_orders');
     localStorage.removeItem('dorasani_admin_override');
     localStorage.removeItem('dorasani_cart');
     localStorage.removeItem('dorasani_wishlist');
+    localStorage.removeItem('dorasani_saved_addresses_v1');
     clearCachedRecentOrders();
+    invalidateStorefrontCache('product_reviews:');
     setCart([]);
     setWishlist([]);
     setAppliedCoupon(null);
@@ -1053,7 +1090,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const placeOrder = async (
-    orderData: Partial<Order> & { customerEmail?: string },
+    orderData: Partial<Order> & { customerEmail?: string; idempotencyKey?: string },
     onStageChange?: (stage: CheckoutStage) => void
   ): Promise<{ success: boolean; cancelled?: boolean; order?: Order; error?: string }> => {
     if (selectedCartItems.length === 0) {
@@ -1080,7 +1117,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const chosenPayment = requestedPayment;
     const effectiveShipping = 0;
     const computedTotal = Math.max(0, subtotal - discount + effectiveShipping);
-    const idempotencyKey = `idem-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const idempotencyKey =
+      (orderData.idempotencyKey && orderData.idempotencyKey.trim()) ||
+      `idem-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const customerName = chosenAddress.fullName || user?.fullName || '';
     const customerEmail = (orderData.customerEmail || user?.email || '').trim();
     const customerPhone = (chosenAddress.phone || user?.phone || '').trim();
@@ -1108,7 +1147,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           productId: item.product.id,
           productTitle: item.product.title,
           variantColor: item.selectedColor,
-          price: item.product.price,
+          price: resolveCartItemUnitPrice(item.product, item.selectedColor, item.selectedSize),
           quantity: item.quantity,
           imageUrl: getColorImage(item.product, item.selectedColor),
         })),
@@ -1127,10 +1166,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         paymentDetails:
           params.gatewayOrderId || params.paymentId
             ? {
-                provider: 'razorpay',
-                gatewayOrderId: params.gatewayOrderId,
-                paymentId: params.paymentId,
-              }
+              provider: 'razorpay',
+              gatewayOrderId: params.gatewayOrderId,
+              paymentId: params.paymentId,
+            }
             : undefined,
         timeline: [
           {
@@ -1194,7 +1233,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (liveOrders && liveOrders.length > 0) {
             setOrders(liveOrders);
           }
-        })().catch(() => {});
+        })().catch(() => { });
       }
 
       onStageChange?.('idle');
@@ -1260,9 +1299,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const preferredMethod =
       chosenPayment === 'upi' ||
-      chosenPayment === 'card' ||
-      chosenPayment === 'netbanking' ||
-      chosenPayment === 'wallet'
+        chosenPayment === 'card' ||
+        chosenPayment === 'netbanking' ||
+        chosenPayment === 'wallet'
         ? chosenPayment
         : undefined;
 
@@ -1373,6 +1412,93 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setOrders(liveOrders);
   }, [user?.id, user?.email]);
 
+  // Real-time storefront & customer data synchronization via Supabase Realtime + cross-tab BroadcastChannel
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    const revalidateCartAndWishlist = async () => {
+      const ids = Array.from(
+        new Set([
+          ...cartRef.current.map((c) => c.product.id),
+          ...wishlistRef.current.map((w) => w.product.id),
+        ])
+      );
+      if (ids.length === 0) return;
+      const freshProducts = await productService.getProductsByIds(ids);
+      if (freshProducts.length === 0) return;
+      const byId = new Map(freshProducts.map((p) => [p.id, p]));
+      setCart((prev) =>
+        prev.map((item) => {
+          const latest = byId.get(item.product.id);
+          return latest ? { ...item, product: latest } : item;
+        })
+      );
+      setWishlist((prev) =>
+        prev.map((item) => {
+          const latest = byId.get(item.product.id);
+          return latest ? { ...item, product: latest } : item;
+        })
+      );
+    };
+
+    const unsubBroadcast = subscribeCacheBroadcast((prefix) => {
+      invalidateStorefrontCache(prefix || undefined, false);
+      setCatalogVersion((v) => v + 1);
+      if (!prefix || prefix === 'site_settings') {
+        void refreshSiteSettings();
+      }
+      if (!prefix || prefix.startsWith('categories')) {
+        void refreshStoreCategories();
+      }
+    });
+
+    const unsubRealtime = subscribeStorefrontRealtime({
+      userId: user?.id || null,
+      onStatusChange: setRealtimeStatus,
+      onCatalogChange: () => {
+        invalidateStorefrontCache('products:');
+        invalidateStorefrontCache('product:');
+        invalidateStorefrontCache('related:');
+        invalidateStorefrontCache('categories:');
+        invalidateStorefrontCache('banners:');
+        invalidateStorefrontCache('service_benefits');
+        setCatalogVersion((v) => v + 1);
+        void refreshStoreCategories();
+        void revalidateCartAndWishlist();
+      },
+      onSettingsChange: () => {
+        invalidateStorefrontCache('site_settings');
+        void refreshSiteSettings();
+      },
+      onReviewsChange: () => {
+        invalidateStorefrontCache('product_reviews:');
+        invalidateStorefrontCache('featured_reviews:');
+      },
+      onUserCartChange: () => {
+        if (!user?.id) return;
+        void userSyncService.fetchUserCart(user.id).then((dbCart) => {
+          skipNextCartSyncRef.current = true;
+          setCart(dbCart);
+        });
+      },
+      onUserWishlistChange: () => {
+        if (!user?.id) return;
+        void userSyncService.fetchUserWishlist(user.id).then((dbWish) => {
+          setWishlist(dbWish);
+        });
+      },
+      onUserOrdersChange: () => {
+        if (!user?.id) return;
+        void refreshOrders();
+      },
+    });
+
+    return () => {
+      unsubBroadcast();
+      unsubRealtime();
+    };
+  }, [user?.id, refreshOrders, refreshSiteSettings, refreshStoreCategories]);
+
   const getOrder = (orderNumber: string) => {
     const clean = orderNumber.trim().toLowerCase();
     const fromState = orders.find(
@@ -1429,6 +1555,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         refreshOrders,
         placeOrder,
         getOrder,
+        realtimeStatus,
+        catalogVersion,
         toasts,
         showToast,
       }}

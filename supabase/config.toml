@@ -22,10 +22,13 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.admin-analytics]
-verify_jwt = true
+verify_jwt = false
+
+[functions.admin-cancel-order]
+verify_jwt = false
 
 [functions.get-homepage]
-verify_jwt = true
+verify_jwt = false
 
 [functions.submit-contact]
 verify_jwt = false

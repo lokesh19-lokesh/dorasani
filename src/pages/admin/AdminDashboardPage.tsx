@@ -71,6 +71,10 @@ import {
   delhiveryService,
   type DelhiveryLabelResponse,
 } from '../../services/delhiveryService';
+import {
+  subscribeAdminRealtime,
+  type RealtimeConnectionStatus,
+} from '../../services/realtimeService';
 import { authService } from '../../services/authService';
 import { useStore } from '../../context/StoreContext';
 import { SeoHead } from '../../components/common/SeoHead';
@@ -1049,8 +1053,13 @@ export const AdminDashboardPage: React.FC = () => {
   const [deleteBenefitTarget, setDeleteBenefitTarget] = useState<any | null>(null);
   const [deletingBenefit, setDeletingBenefit] = useState(false);
 
+  const [adminRealtimeStatus, setAdminRealtimeStatus] =
+    useState<RealtimeConnectionStatus>('idle');
+  const loadSeqRef = useRef(0);
+
   // Load All Live Admin Data
   const loadData = useCallback(async (roleOverride?: UserRole) => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     const activeRole = roleOverride || effectiveRoleRef.current;
     const rc = getRoleConfig(activeRole);
@@ -1089,13 +1098,17 @@ export const AdminDashboardPage: React.FC = () => {
         settingsRows,
         allowlistEmails,
       ] = await Promise.all([
-        needsMetrics ? adminService.getDashboardMetrics() : Promise.resolve(null),
-        needsProducts ? adminService.getProducts(1, 250) : Promise.resolve({ products: [], total: 0 }),
-        needsOrders ? adminService.getAllOrders() : Promise.resolve({ orders: [], total: 0 }),
-        needsCategories ? adminService.getCategories() : Promise.resolve([]),
-        needsCoupons ? adminService.getCoupons() : Promise.resolve([]),
-        needsBanners ? adminService.getBanners() : Promise.resolve([]),
-        needsInventory ? adminService.getInventoryLedger() : Promise.resolve([]),
+        needsMetrics ? adminService.getDashboardMetrics().catch(() => null) : Promise.resolve(null),
+        needsProducts
+          ? adminService.getProducts(1, 500).catch(() => ({ products: [], total: 0 }))
+          : Promise.resolve({ products: [], total: 0 }),
+        needsOrders
+          ? adminService.getAllOrders().catch(() => ({ orders: [], total: 0 }))
+          : Promise.resolve({ orders: [], total: 0 }),
+        needsCategories ? adminService.getCategories().catch(() => []) : Promise.resolve([]),
+        needsCoupons ? adminService.getCoupons().catch(() => []) : Promise.resolve([]),
+        needsBanners ? adminService.getBanners().catch(() => []) : Promise.resolve([]),
+        needsInventory ? adminService.getInventoryLedger().catch(() => []) : Promise.resolve([]),
         needsUsersList ? adminService.getUsersOverview().catch(() => []) : Promise.resolve([]),
         needsMessages ? adminService.getContactMessages().catch(() => []) : Promise.resolve([]),
         needsNewsletter ? adminService.getNewsletterSubscribers().catch(() => []) : Promise.resolve([]),
@@ -1104,6 +1117,8 @@ export const AdminDashboardPage: React.FC = () => {
         needsSettings ? adminService.getSettings().catch(() => []) : Promise.resolve([]),
         needsAllowlist ? adminService.getAdminEmails().catch(() => []) : Promise.resolve([]),
       ]);
+
+      if (seq !== loadSeqRef.current) return;
 
       if (m) {
         setMetrics(m);
@@ -1356,6 +1371,29 @@ export const AdminDashboardPage: React.FC = () => {
       active = false;
     };
   }, [authLoading, user, loadData]);
+
+  // Real-time Admin Dashboard sync via Supabase Realtime
+  useEffect(() => {
+    if (!isAuthorizedAdmin) return;
+    const rc = getRoleConfig(effectiveRoleRef.current);
+    const reloadIfAllowed = (tabs: AdminTabId[]) => {
+      if (tabs.some((t) => rc.allowedTabs.includes(t))) {
+        void loadData();
+      }
+    };
+    const unsubscribe = subscribeAdminRealtime({
+      onStatusChange: setAdminRealtimeStatus,
+      onProductsChange: () => reloadIfAllowed(['overview', 'products', 'inventory', 'reports']),
+      onOrdersChange: () => reloadIfAllowed(['overview', 'orders', 'reports']),
+      onCouponsChange: () => reloadIfAllowed(['coupons']),
+      onSettingsChange: () => reloadIfAllowed(['cms', 'categories', 'products', 'orders']),
+      onUsersChange: () => reloadIfAllowed(['users']),
+      onInboxChange: () => reloadIfAllowed(['overview', 'users']),
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [isAuthorizedAdmin, loadData]);
 
   // Keep aria-invalid synchronized with native :user-invalid post-interaction state
   useEffect(() => {
@@ -2209,6 +2247,13 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const handleUpdateOrderStatus = async (orderId: string, status: string) => {
+    if (status === 'cancelled') {
+      const targetOrder = orders.find((ord) => ord.id === orderId);
+      if (targetOrder) {
+        openCancelOrderModal(targetOrder);
+        return;
+      }
+    }
     try {
       await adminService.updateOrderStatus(orderId, status);
       showToast(`Order status updated to ${status.replace(/_/g, ' ')}.`);
@@ -3620,33 +3665,32 @@ export const AdminDashboardPage: React.FC = () => {
       showToast('No records to export.', 'info');
       return;
     }
+    const sanitizeCsvCell = (raw: unknown): string => {
+      if (raw === null || raw === undefined) return '';
+      let str = typeof raw === 'object' ? JSON.stringify(raw) : String(raw);
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return str.replace(/"/g, '""');
+    };
     const separator = ',';
     const keys = Object.keys(rows[0]);
     const csvContent =
-      keys.join(separator) +
+      keys.map((k) => `"${sanitizeCsvCell(k)}"`).join(separator) +
       '\n' +
       rows
-        .map((row: any) =>
-          keys
-            .map((k) => {
-              let cell = row[k] === null || row[k] === undefined ? '' : row[k];
-              cell =
-                typeof cell === 'object'
-                  ? JSON.stringify(cell).replace(/"/g, '""')
-                  : String(cell).replace(/"/g, '""');
-              return `"${cell}"`;
-            })
-            .join(separator)
-        )
+        .map((row: any) => keys.map((k) => `"${sanitizeCsvCell(row[k])}"`).join(separator))
         .join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    link.href = objectUrl;
     link.setAttribute('download', `${filename}_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
     showToast(`Exported ${filename}.csv successfully!`);
   };
 
@@ -4094,6 +4138,20 @@ export const AdminDashboardPage: React.FC = () => {
                   <ShieldCheck className="w-3 h-3" />
                   <span>{roleConfig.label}</span>
                 </span>
+                {adminRealtimeStatus === 'connected' && (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold"
+                    title="Supabase Realtime live sync active"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>Live Sync</span>
+                  </span>
+                )}
+                {adminRealtimeStatus === 'reconnecting' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                    <span>Reconnecting...</span>
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[#647268]">
                 {user.email} • {roleConfig.label} Workspace

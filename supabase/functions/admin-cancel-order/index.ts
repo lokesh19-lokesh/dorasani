@@ -1,6 +1,6 @@
 /// <reference path="../deno.d.ts" />
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { corsHeaders } from '../_shared/cors.ts';
+import { getCorsHeaders } from '../_shared/cors.ts';
 import { getSupabaseAdmin, getSupabaseClient } from '../_shared/supabaseClient.ts';
 import { cancelDelhiveryShipment, getDelhiveryRuntimeConfig } from '../_shared/delhivery.ts';
 import {
@@ -13,8 +13,6 @@ import {
 const ALLOWED_ROLES = [
   'super_admin',
   'admin',
-  'catalog_manager',
-  'inventory_manager',
   'order_manager',
 ];
 
@@ -31,7 +29,8 @@ function escapeHtml(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function buildCancellationMessage(params: {
@@ -418,6 +417,27 @@ serve(async (req: Request) => {
     }
 
     if (initiateRefund && !activeExistingRefund) {
+      // Optimistic DB claim to serialize concurrent cancellation/refund attempts
+      const cancelLockTag = `[CancelLock:${nowIso}:${user.id}]`;
+      const prevNotesRaw = String(order.admin_notes || '').trim();
+      if (/\[CancelLock:/i.test(prevNotesRaw)) {
+        return jsonResponse(
+          { error: 'Another cancellation or refund request is already in progress for this order.' },
+          409,
+          req
+        );
+      }
+      const { error: lockErr } = await admin
+        .from('orders')
+        .update({
+          admin_notes: prevNotesRaw ? `${prevNotesRaw}\n${cancelLockTag}` : cancelLockTag,
+          updated_at: nowIso,
+        })
+        .eq('id', order.id);
+      if (lockErr) {
+        return jsonResponse({ error: 'Unable to acquire cancellation lock for order.' }, 409, req);
+      }
+
       const isPaidOnline =
         primaryRazorpayPayment?.provider_payment_id &&
         (order.payment_status === 'paid' || primaryRazorpayPayment.status === 'paid');
@@ -462,7 +482,7 @@ serve(async (req: Request) => {
               .single();
 
             if (insRefundErr) {
-              console.warn('[admin-cancel-order] Refund insert warning:', insRefundErr.message);
+              console.error('[admin-cancel-order] Refund insert failed:', insRefundErr.message);
             }
 
             refundRecord = insertedRefund || {
@@ -494,7 +514,6 @@ serve(async (req: Request) => {
           }
         }
       } else if (order.payment_status === 'paid') {
-        // Non-Razorpay paid order: create internal refund reference record
         const manualRef = `REF-${order.order_number}-${Date.now().toString(36).toUpperCase()}`;
         const { data: insertedRefund, error: manualRefundErr } = await admin
           .from('refunds')
@@ -510,7 +529,7 @@ serve(async (req: Request) => {
           .single();
 
         if (manualRefundErr) {
-          console.warn('[admin-cancel-order] Manual refund insert warning:', manualRefundErr.message);
+          console.error('[admin-cancel-order] Manual refund insert failed:', manualRefundErr.message);
         }
 
         refundRecord = insertedRefund || {
@@ -520,6 +539,14 @@ serve(async (req: Request) => {
         };
         refundIssued = true;
         nextPaymentStatus = 'refunded';
+      }
+
+      if (!refundIssued) {
+        // Release optimistic lock if no refund was issued so admin can retry
+        await admin
+          .from('orders')
+          .update({ admin_notes: prevNotesRaw || null, updated_at: new Date().toISOString() })
+          .eq('id', order.id);
       }
     }
 
@@ -544,14 +571,14 @@ serve(async (req: Request) => {
       );
     }
 
-    // 4. Restore product & variant stock if not previously cancelled/returned/refunded
+    // 4. Restore product & variant stock once per order using inventory_movements ledger
     let stockRestoredUnits = 0;
-    const alreadyTerminated = ['cancelled', 'refunded', 'returned'].includes(prevStatus);
+    const alreadyTerminatedWithoutRestore = ['refunded', 'returned'].includes(prevStatus);
     const refundAlreadyRecordedAdminCancel = Boolean(
       activeExistingRefund && /Admin cancelled order:/i.test(String(activeExistingRefund.notes || ''))
     );
     let alreadyRestoredInLedger = false;
-    if (restoreStock && !alreadyTerminated && !refundAlreadyRecordedAdminCancel) {
+    if (restoreStock && !alreadyTerminatedWithoutRestore && !refundAlreadyRecordedAdminCancel) {
       const { data: existingMovements } = await admin
         .from('inventory_movements')
         .select('id')
@@ -563,7 +590,7 @@ serve(async (req: Request) => {
 
     if (
       restoreStock &&
-      !alreadyTerminated &&
+      !alreadyTerminatedWithoutRestore &&
       !refundAlreadyRecordedAdminCancel &&
       !alreadyRestoredInLedger &&
       Array.isArray(order.order_items)
@@ -645,7 +672,9 @@ serve(async (req: Request) => {
     }
 
     // 5. Update Order & Status History (with core-column fallback if migration 20261112000002 is pending)
-    const existingAdminNotes = String(order.admin_notes || '').trim();
+    const existingAdminNotes = String(order.admin_notes || '')
+      .replace(/\n?\[CancelLock:[^\]]+\]/g, '')
+      .trim();
     const cancelAdminNoteTag = `[Cancelled by admin at ${nowIso}: ${reasonInput}]`;
     const nextAdminNotes = /\[Cancelled by admin/i.test(existingAdminNotes)
       ? existingAdminNotes
@@ -860,7 +889,7 @@ serve(async (req: Request) => {
     });
   } catch (err: any) {
     console.error('[admin-cancel-order] Error:', err);
-    return jsonResponse({ error: err?.message || 'Failed to cancel order.' }, 500);
+    return jsonResponse({ error: 'Failed to cancel order. Please try again.' }, 500, req);
   }
 });
 

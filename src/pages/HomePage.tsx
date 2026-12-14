@@ -31,7 +31,7 @@ const BENEFIT_ICON_MAP: Record<string, React.ComponentType<{ className?: string 
 };
 
 export const HomePage: React.FC = () => {
-  const { siteSettings, storeCategories } = useStore();
+  const { siteSettings, storeCategories, catalogVersion } = useStore();
   const [currentHeroSlide, setCurrentHeroSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
@@ -154,7 +154,7 @@ export const HomePage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [catalogVersion]);
 
   // Auto-advance slider every 6 seconds unless hovered
   useEffect(() => {

@@ -861,8 +861,8 @@ export async function manifestDelhiveryShipmentForOrder(
       ? 'Surface'
       : options.shippingMode === 'Express'
       ? 'Express'
-      : order.delivery_option === 'express'
-      ? 'Express'
+      : order.delivery_option === 'standard'
+      ? 'Surface'
       : 'Express';
 
   const isCodOrder =

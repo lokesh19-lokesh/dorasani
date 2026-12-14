@@ -3,7 +3,11 @@ import path from 'path';
 import pg from 'pg';
 const { Client } = pg;
 
-const connectionString = 'postgresql://postgres:Nagaraju%4099@db.irtvutkwjdjkghobnnct.supabase.co:5432/postgres';
+const connectionString = process.env.DATABASE_URL || '';
+if (!connectionString) {
+  console.error('Missing required DATABASE_URL environment variable.');
+  process.exit(1);
+}
 
 async function applyMigration() {
   const client = new Client({

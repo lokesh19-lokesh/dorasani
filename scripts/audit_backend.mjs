@@ -1,10 +1,11 @@
 import pg from 'pg';
 const { Client } = pg;
 
-// Direct PostgreSQL Connection String provided by user:
-// postgresql://postgres:Nagaraju@99@db.irtvutkwjdjkghobnnct.supabase.co:5432/postgres
-// Since the password contains '@', the encoded password is Nagaraju%4099
-const connectionString = 'postgresql://postgres:Nagaraju%4099@db.irtvutkwjdjkghobnnct.supabase.co:5432/postgres';
+const connectionString = process.env.DATABASE_URL || '';
+if (!connectionString) {
+  console.error('Missing required DATABASE_URL environment variable.');
+  process.exit(1);
+}
 
 async function runAudit() {
   const client = new Client({

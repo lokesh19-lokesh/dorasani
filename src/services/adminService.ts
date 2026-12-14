@@ -1200,6 +1200,25 @@ export const adminService = {
   async adjustStock(productId: string, quantityDelta: number, reason: string) {
     if (!isSupabaseConfigured) throw new Error('Supabase not configured');
 
+    // Prefer atomic DB RPC with row locking; fall back to optimistic CAS update if migration is pending
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('admin_adjust_stock', {
+      p_product_id: productId,
+      p_delta: Math.round(quantityDelta),
+      p_exact_qty: null as any,
+      p_reason: reason || 'manual_adjustment',
+    });
+
+    if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
+      const resObj = rpcRes as { previous_quantity?: number; new_quantity?: number };
+      invalidateStorefrontCache('products:');
+      invalidateStorefrontCache('product:');
+      invalidateStorefrontCache('related:');
+      return {
+        previous_quantity: Number(resObj.previous_quantity ?? 0),
+        new_quantity: Number(resObj.new_quantity ?? 0),
+      };
+    }
+
     const { data: prod, error: fetchErr } = await supabase
       .from('products')
       .select('stock_quantity, status')
@@ -1227,7 +1246,8 @@ export const adminService = {
         status: nextStatus,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', productId);
+      .eq('id', productId)
+      .eq('stock_quantity', previous_quantity);
 
     if (updateErr) throw updateErr;
 
@@ -1251,6 +1271,25 @@ export const adminService = {
     if (!isSupabaseConfigured) throw new Error('Supabase not configured');
 
     const safeTarget = Math.max(0, Math.round(targetQuantity));
+
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('admin_adjust_stock', {
+      p_product_id: productId,
+      p_delta: null as any,
+      p_exact_qty: safeTarget,
+      p_reason: reason || 'audit_correction',
+    });
+
+    if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
+      const resObj = rpcRes as { previous_quantity?: number; new_quantity?: number };
+      invalidateStorefrontCache('products:');
+      invalidateStorefrontCache('product:');
+      invalidateStorefrontCache('related:');
+      return {
+        previous_quantity: Number(resObj.previous_quantity ?? 0),
+        new_quantity: Number(resObj.new_quantity ?? safeTarget),
+      };
+    }
+
     const { data: prod, error: fetchErr } = await supabase
       .from('products')
       .select('stock_quantity, status')
@@ -1277,7 +1316,8 @@ export const adminService = {
         status: nextStatus,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', productId);
+      .eq('id', productId)
+      .eq('stock_quantity', previous_quantity);
 
     if (updateErr) throw updateErr;
 
@@ -1536,7 +1576,11 @@ export const adminService = {
   // 9. Order Deletion
   async deleteOrder(orderId: string) {
     if (!isSupabaseConfigured) throw new Error('Supabase not configured');
-    await supabase.from('coupon_redemptions').delete().eq('order_id', orderId);
+    const { error: credErr } = await supabase
+      .from('coupon_redemptions')
+      .delete()
+      .eq('order_id', orderId);
+    if (credErr) throw credErr;
     const { error } = await supabase.from('orders').delete().eq('id', orderId);
     if (error) throw error;
     return true;
@@ -1591,6 +1635,19 @@ export const adminService = {
     email?: string
   ) {
     if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+
+    // Prefer atomic super_admin RPC which syncs user_roles + admin_emails in one transaction
+    const { error: rpcErr } = await supabase.rpc('admin_set_user_role', {
+      p_target_user_id: userId,
+      p_new_role: newRole,
+    });
+
+    if (!rpcErr) {
+      return true;
+    }
+
+    // Fallback when migration 20261214000001 is pending: verify insert before deleting old roles?
+    // Insert/upsert role row first or replace cleanly with explicit error propagation
     const { error: delErr } = await supabase.from('user_roles').delete().eq('user_id', userId);
     if (delErr) throw delErr;
 
@@ -1612,7 +1669,7 @@ export const adminService = {
       if (allowRow) {
         const isStaffAdmin =
           newRole !== 'customer' && newRole !== 'support_agent';
-        await supabase
+        const { error: allowErr } = await supabase
           .from('admin_emails')
           .update({
             is_active: isStaffAdmin,
@@ -1620,6 +1677,7 @@ export const adminService = {
             updated_at: new Date().toISOString(),
           })
           .eq('email', cleanEmail);
+        if (allowErr) throw allowErr;
       }
     }
 
