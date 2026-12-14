@@ -92,11 +92,16 @@ import {
   DEFAULT_SITE_SETTINGS,
   DEFAULT_EXPLORE_CATEGORIES_CONFIG,
   DEFAULT_COLLECTION_FILTERS_CONFIG,
+  DEFAULT_FOUNDER_SECTION_CONFIG,
+  DEFAULT_SUBPAGE_HEROES,
+  SUBPAGE_HERO_LABELS,
   DEFAULT_PRODUCT_TYPES,
   LOW_STOCK_THRESHOLD,
   formatProductTypeValue,
   normalizeExploreCategoriesConfig,
   normalizeCollectionFiltersConfig,
+  normalizeFounderSectionConfig,
+  normalizeSubpageHeroes,
   normalizeProductTypes,
   getProductTypeLabel,
   getStockStatusMeta,
@@ -109,6 +114,9 @@ import {
   type CategoryFilterOverride,
   type CategoryFilterGroupOverride,
   type FilterGroupConfig,
+  type FounderSectionConfig,
+  type SubpageHeroConfig,
+  type SubpageHeroesMap,
   type ProductTypeOption,
   type SiteSettings,
   type UserRole,
@@ -978,6 +986,19 @@ export const AdminDashboardPage: React.FC = () => {
   const [configScopeSlug, setConfigScopeSlug] = useState<string>('__global__');
   const [customTagLabelInput, setCustomTagLabelInput] = useState<string>('');
   const [savingExploreAndFilters, setSavingExploreAndFilters] = useState<boolean>(false);
+
+  // Dynamic Subpage Heroes & Meet Our Founder CMS State
+  const [subpageHeroesForm, setSubpageHeroesForm] =
+    useState<SubpageHeroesMap>(DEFAULT_SUBPAGE_HEROES);
+  const [selectedSubpageHeroKey, setSelectedSubpageHeroKey] = useState<string>('sarees');
+  const [savingSubpageHeroes, setSavingSubpageHeroes] = useState<boolean>(false);
+  const [founderForm, setFounderForm] = useState<FounderSectionConfig>(
+    DEFAULT_FOUNDER_SECTION_CONFIG
+  );
+  const [founderStoryText, setFounderStoryText] = useState<string>(
+    DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs.join('\n\n')
+  );
+  const [savingFounder, setSavingFounder] = useState<boolean>(false);
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [uploadProgressText, setUploadProgressText] = useState<string>('');
   const [optimizingImages, setOptimizingImages] = useState(false);
@@ -1169,6 +1190,12 @@ export const AdminDashboardPage: React.FC = () => {
         const nextFiltersCfg = normalizeCollectionFiltersConfig(
           readVal('collection_filters_config', DEFAULT_COLLECTION_FILTERS_CONFIG)
         );
+        const nextFounderCfg = normalizeFounderSectionConfig(
+          readVal('founder_section_config', DEFAULT_FOUNDER_SECTION_CONFIG)
+        );
+        const nextSubpageHeroes = normalizeSubpageHeroes(
+          readVal('subpage_heroes_config', DEFAULT_SUBPAGE_HEROES)
+        );
         const mergedTypes = normalizeProductTypes(
           readVal('product_types', DEFAULT_PRODUCT_TYPES)
         );
@@ -1217,6 +1244,8 @@ export const AdminDashboardPage: React.FC = () => {
           codEnabled,
           exploreCategoriesConfig: nextExploreCfg,
           collectionFiltersConfig: nextFiltersCfg,
+          founderSectionConfig: nextFounderCfg,
+          subpageHeroes: nextSubpageHeroes,
           productTypes: mergedTypes,
           delhiveryEnabled,
           delhiveryPickupLocation:
@@ -1252,6 +1281,9 @@ export const AdminDashboardPage: React.FC = () => {
         });
         setExploreConfigForm(nextExploreCfg);
         setFiltersConfigForm(nextFiltersCfg);
+        setFounderForm(nextFounderCfg);
+        setFounderStoryText(nextFounderCfg.storyParagraphs.join('\n\n'));
+        setSubpageHeroesForm(nextSubpageHeroes);
       } else {
         const mergedTypes = [...DEFAULT_PRODUCT_TYPES];
         const knownTypeVals = new Set(mergedTypes.map((t) => t.value));
@@ -3473,6 +3505,45 @@ export const AdminDashboardPage: React.FC = () => {
       showToast(msg, 'error');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSaveSubpageHeroes = async () => {
+    setSavingSubpageHeroes(true);
+    try {
+      const normalized = normalizeSubpageHeroes(subpageHeroesForm);
+      await adminService.updateSetting('subpage_heroes_config', normalized);
+      await Promise.all([refreshSiteSettings(), loadData()]);
+      showToast('Collection & Subpage hero banners saved and live!');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save collection hero banners.', 'error');
+    } finally {
+      setSavingSubpageHeroes(false);
+    }
+  };
+
+  const handleSaveFounderSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingFounder(true);
+    try {
+      const paragraphs = founderStoryText
+        .split(/\n\s*\n+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const nextFounder = normalizeFounderSectionConfig({
+        ...founderForm,
+        storyParagraphs:
+          paragraphs.length > 0
+            ? paragraphs
+            : DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs,
+      });
+      await adminService.updateSetting('founder_section_config', nextFounder);
+      await Promise.all([refreshSiteSettings(), loadData()]);
+      showToast('"Meet Our Founder" section updated and published live!');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save Meet Our Founder section.', 'error');
+    } finally {
+      setSavingFounder(false);
     }
   };
 
@@ -8465,6 +8536,585 @@ export const AdminDashboardPage: React.FC = () => {
                     ))}
                   </div>
                 </div>
+
+                {/* 4. Collection & Subpage Hero Banners & Content */}
+                <div className="bg-white rounded-2xl border border-[#D8C7B5] p-6 shadow-xs space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="font-golden text-lg font-bold text-[#1A3B2B]">
+                        Collection &amp; Subpage Hero Sections
+                      </h2>
+                      <p className="text-xs text-[#647268]">
+                        Edit hero images, tags, headings, descriptions, and highlight pills across Sarees, Kids Wear, Festive, Shop All, and custom collections
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const def =
+                            DEFAULT_SUBPAGE_HEROES[selectedSubpageHeroKey] ||
+                            DEFAULT_SUBPAGE_HEROES.shop;
+                          setSubpageHeroesForm((prev) => ({
+                            ...prev,
+                            [selectedSubpageHeroKey]: {
+                              ...def,
+                              highlights: [...def.highlights],
+                            },
+                          }));
+                          showToast('Reset selected page hero to default — click Save to apply.');
+                        }}
+                        className="px-3 py-2 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE] text-xs font-semibold text-[#1A3B2B] hover:bg-[#EFE5D8] transition-colors"
+                      >
+                        Reset This Page
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingSubpageHeroes}
+                        onClick={() => void handleSaveSubpageHeroes()}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] disabled:opacity-60 transition-colors shadow-xs"
+                      >
+                        <span>
+                          {savingSubpageHeroes ? 'Saving Heroes...' : 'Save Collection Heroes'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const builtinKeys = Object.keys(DEFAULT_SUBPAGE_HEROES);
+                    const customCategoryKeys = categories
+                      .map((c) => c.slug)
+                      .filter(
+                        (slug) =>
+                          Boolean(slug) &&
+                          slug !== 'all' &&
+                          !builtinKeys.includes(slug)
+                      );
+                    const allHeroKeys = Array.from(new Set([...builtinKeys, ...customCategoryKeys]));
+                    const catBySlug = new Map(categories.map((c) => [c.slug, c]));
+                    const defHero =
+                      DEFAULT_SUBPAGE_HEROES[selectedSubpageHeroKey] || {
+                        ...DEFAULT_SUBPAGE_HEROES.shop,
+                        tag: 'Curated Collection',
+                        title: catBySlug.get(selectedSubpageHeroKey)?.name || selectedSubpageHeroKey,
+                        subtitle:
+                          catBySlug.get(selectedSubpageHeroKey)?.description ||
+                          `Explore handpicked ${catBySlug.get(selectedSubpageHeroKey)?.name || selectedSubpageHeroKey} creations crafted by artisan weavers for DORASANI.`,
+                      };
+                    const activeHero: SubpageHeroConfig =
+                      subpageHeroesForm[selectedSubpageHeroKey] || defHero;
+
+                    const updateActiveHero = (patch: Partial<SubpageHeroConfig>) => {
+                      setSubpageHeroesForm((prev) => ({
+                        ...prev,
+                        [selectedSubpageHeroKey]: {
+                          ...activeHero,
+                          ...patch,
+                        },
+                      }));
+                    };
+
+                    return (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {allHeroKeys.map((key) => {
+                            const meta = SUBPAGE_HERO_LABELS[key];
+                            const catMatch = catBySlug.get(key);
+                            const label = meta?.label || catMatch?.name || key;
+                            const isSelected = selectedSubpageHeroKey === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => setSelectedSubpageHeroKey(key)}
+                                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-[#285A3C] text-white border-[#285A3C] shadow-xs'
+                                    : 'bg-[#FAF5EE] text-[#1A3B2B] border-[#D8C7B5] hover:border-[#285A3C]'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="rounded-xl border border-[#D8C7B5] bg-[#FAF5EE]/60 p-4 space-y-4">
+                          {/* Live Mini Preview */}
+                          <div className="relative rounded-xl overflow-hidden border border-[#D8C7B5] aspect-[2170/725] max-h-[220px] w-full bg-[#FAF5EE] flex items-center">
+                            <img
+                              src={activeHero.desktopImage}
+                              alt={activeHero.title}
+                              className="absolute inset-0 w-full h-full object-cover object-center"
+                            />
+                            <div
+                              className={`relative z-10 w-full px-4 sm:px-6 flex ${
+                                activeHero.textPosition === 'right'
+                                  ? 'justify-end'
+                                  : activeHero.textPosition === 'center'
+                                  ? 'justify-center text-center'
+                                  : 'justify-start'
+                              }`}
+                            >
+                              <div className="bg-[#FAF5EE]/92 backdrop-blur-xs border border-[#C99632]/45 rounded-lg p-3 max-w-sm shadow-sm space-y-1">
+                                <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-[#285A3C] block">
+                                  ✦ {activeHero.tag} ✦
+                                </span>
+                                <p className="font-serif-royal text-base font-bold text-[#1A3B2B] leading-tight">
+                                  {activeHero.title}
+                                </p>
+                                <p className="text-[10.5px] text-[#3A443D] line-clamp-2">
+                                  {activeHero.subtitle}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                            <div className="space-y-1.5">
+                              <label className="font-semibold text-[#1A3B2B] block">
+                                Desktop Hero Image (3:1 e.g. 1920 × 640)
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={activeHero.desktopImage}
+                                  onChange={(e) =>
+                                    updateActiveHero({ desktopImage: e.target.value })
+                                  }
+                                  placeholder="/assets/hero/subpageshero/sareesdesktop.png"
+                                  className="flex-1 min-w-0 p-2 rounded-lg border border-[#D8C7B5] bg-white font-mono text-[11px] focus:outline-none focus:border-[#285A3C]"
+                                />
+                                <label
+                                  className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[#285A3C] bg-[#D0E9C0]/50 hover:bg-[#D0E9C0] text-[#1A3B2B] font-semibold cursor-pointer shrink-0 ${
+                                    uploadingTarget === `subpage-desktop-${selectedSubpageHeroKey}`
+                                      ? 'opacity-60 pointer-events-none'
+                                      : ''
+                                  }`}
+                                >
+                                  <Upload className="w-3.5 h-3.5" />
+                                  <span>
+                                    {uploadingTarget === `subpage-desktop-${selectedSubpageHeroKey}`
+                                      ? '...'
+                                      : 'Upload'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/*,.jpg,.jpeg,.png,.webp,.svg"
+                                    className="sr-only"
+                                    disabled={
+                                      uploadingTarget === `subpage-desktop-${selectedSubpageHeroKey}`
+                                    }
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      void handleUploadSingleImage(
+                                        f,
+                                        'homepage-banners',
+                                        'subpage-heroes',
+                                        `subpage-desktop-${selectedSubpageHeroKey}`,
+                                        (url) => updateActiveHero({ desktopImage: url })
+                                      );
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="font-semibold text-[#1A3B2B] block">
+                                Mobile Hero Image (9:16 portrait or same)
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={activeHero.mobileImage}
+                                  onChange={(e) =>
+                                    updateActiveHero({ mobileImage: e.target.value })
+                                  }
+                                  placeholder="/assets/hero/subpageshero/sareesmobile.png"
+                                  className="flex-1 min-w-0 p-2 rounded-lg border border-[#D8C7B5] bg-white font-mono text-[11px] focus:outline-none focus:border-[#285A3C]"
+                                />
+                                <label
+                                  className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[#285A3C] bg-[#D0E9C0]/50 hover:bg-[#D0E9C0] text-[#1A3B2B] font-semibold cursor-pointer shrink-0 ${
+                                    uploadingTarget === `subpage-mobile-${selectedSubpageHeroKey}`
+                                      ? 'opacity-60 pointer-events-none'
+                                      : ''
+                                  }`}
+                                >
+                                  <Upload className="w-3.5 h-3.5" />
+                                  <span>
+                                    {uploadingTarget === `subpage-mobile-${selectedSubpageHeroKey}`
+                                      ? '...'
+                                      : 'Upload'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/*,.jpg,.jpeg,.png,.webp,.svg"
+                                    className="sr-only"
+                                    disabled={
+                                      uploadingTarget === `subpage-mobile-${selectedSubpageHeroKey}`
+                                    }
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      void handleUploadSingleImage(
+                                        f,
+                                        'homepage-banners',
+                                        'subpage-heroes',
+                                        `subpage-mobile-${selectedSubpageHeroKey}`,
+                                        (url) => updateActiveHero({ mobileImage: url })
+                                      );
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#1A3B2B] block">
+                                Eyebrow Tag
+                              </label>
+                              <input
+                                type="text"
+                                value={activeHero.tag}
+                                onChange={(e) => updateActiveHero({ tag: e.target.value })}
+                                placeholder="A Symbol of Tradition"
+                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#1A3B2B] block">
+                                Hero Heading
+                              </label>
+                              <input
+                                type="text"
+                                value={activeHero.title}
+                                onChange={(e) => updateActiveHero({ title: e.target.value })}
+                                placeholder="Dorasani Sarees"
+                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                              />
+                            </div>
+
+                            <div className="space-y-1 md:col-span-2">
+                              <label className="font-semibold text-[#1A3B2B] block">
+                                Hero Description
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={activeHero.subtitle}
+                                onChange={(e) => updateActiveHero({ subtitle: e.target.value })}
+                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="font-semibold text-[#1A3B2B] block">
+                                Highlight Pills (comma-separated)
+                              </label>
+                              <CommaListInput
+                                values={activeHero.highlights}
+                                onChange={(vals) => updateActiveHero({ highlights: vals })}
+                                placeholder="Authentic Handloom Weaves, Uncompromising Quality"
+                                className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <span className="font-semibold text-[#1A3B2B] block">
+                                Desktop Text Alignment
+                              </span>
+                              <div className="flex items-center gap-2 pt-0.5">
+                                {(['left', 'center', 'right'] as const).map((pos) => (
+                                  <button
+                                    key={pos}
+                                    type="button"
+                                    onClick={() => updateActiveHero({ textPosition: pos })}
+                                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold capitalize cursor-pointer ${
+                                      activeHero.textPosition === pos
+                                        ? 'border-[#285A3C] bg-[#285A3C] text-white'
+                                        : 'border-[#D8C7B5] bg-white text-[#1A3B2B]'
+                                    }`}
+                                  >
+                                    {pos}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* 5. "Meet Our Founder" Section Editor */}
+                <form
+                  onSubmit={handleSaveFounderSection}
+                  className="bg-white rounded-2xl border border-[#D8C7B5] p-6 shadow-xs space-y-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="font-golden text-lg font-bold text-[#1A3B2B]">
+                        &ldquo;Meet Our Founder&rdquo; Section (Home &amp; About Pages)
+                      </h2>
+                      <p className="text-xs text-[#647268]">
+                        Update the founder portrait photo, name, credentials, pillar badges, story paragraphs, and featured quote
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFounderForm({
+                            ...DEFAULT_FOUNDER_SECTION_CONFIG,
+                            storyParagraphs: [...DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs],
+                          });
+                          setFounderStoryText(
+                            DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs.join('\n\n')
+                          );
+                          showToast('Reset founder section fields to default — click Save to apply.');
+                        }}
+                        className="px-3 py-2 rounded-xl border border-[#D8C7B5] bg-[#FAF5EE] text-xs font-semibold text-[#1A3B2B] hover:bg-[#EFE5D8] transition-colors"
+                      >
+                        Reset to Default
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingFounder}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#285A3C] text-white text-xs font-semibold hover:bg-[#1E432D] disabled:opacity-60 transition-colors shadow-xs"
+                      >
+                        <span>
+                          {savingFounder ? 'Saving Founder...' : 'Save Founder Section'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+                    {/* Left: Portrait & Overlay Details */}
+                    <div className="lg:col-span-5 space-y-3">
+                      <div className="flex items-start gap-4">
+                        <div className="relative w-28 aspect-[3/4] rounded-xl overflow-hidden border border-[#D8C7B5] bg-[#FAF5EE] shrink-0">
+                          <img
+                            src={founderForm.imageUrl}
+                            alt={founderForm.imageAlt}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <label className="font-semibold text-[#1A3B2B] block">
+                            Founder Photo (3:4 portrait recommended)
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={founderForm.imageUrl}
+                              onChange={(e) =>
+                                setFounderForm({ ...founderForm, imageUrl: e.target.value })
+                              }
+                              className="flex-1 min-w-0 p-2 rounded-lg border border-[#D8C7B5] bg-white font-mono text-[11px] focus:outline-none focus:border-[#285A3C]"
+                            />
+                            <label
+                              className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[#285A3C] bg-[#D0E9C0]/50 hover:bg-[#D0E9C0] text-[#1A3B2B] font-semibold cursor-pointer shrink-0 ${
+                                uploadingTarget === 'founder-photo'
+                                  ? 'opacity-60 pointer-events-none'
+                                  : ''
+                              }`}
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>
+                                {uploadingTarget === 'founder-photo' ? '...' : 'Upload'}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*,.jpg,.jpeg,.png,.webp,.svg"
+                                className="sr-only"
+                                disabled={uploadingTarget === 'founder-photo'}
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  void handleUploadSingleImage(
+                                    f,
+                                    'homepage-banners',
+                                    'founder',
+                                    'founder-photo',
+                                    (url) =>
+                                      setFounderForm((prev) => ({ ...prev, imageUrl: url }))
+                                  );
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            value={founderForm.imageAlt}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, imageAlt: e.target.value })
+                            }
+                            placeholder="Photo alt description for SEO & accessibility"
+                            className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white text-[11px] focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="font-semibold text-[#1A3B2B] block">
+                            Photo Role Tag
+                          </label>
+                          <input
+                            type="text"
+                            value={founderForm.roleLabel}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, roleLabel: e.target.value })
+                            }
+                            className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="font-semibold text-[#1A3B2B] block">
+                            Founder Name *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={founderForm.name}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, name: e.target.value })
+                            }
+                            className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-semibold text-[#1A3B2B] block">
+                          Credentials Subtitle
+                        </label>
+                        <input
+                          type="text"
+                          value={founderForm.credentials}
+                          onChange={(e) =>
+                            setFounderForm({ ...founderForm, credentials: e.target.value })
+                          }
+                          className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div className="p-3 rounded-xl border border-[#E8DCCF] bg-[#FAF5EE]/60 space-y-1.5">
+                          <span className="font-bold text-[#285A3C] block">Pillar Card #1</span>
+                          <input
+                            type="text"
+                            value={founderForm.pillar1Title}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, pillar1Title: e.target.value })
+                            }
+                            placeholder="Affordability"
+                            className="w-full p-1.5 rounded border border-[#D8C7B5] bg-white font-semibold focus:outline-none focus:border-[#285A3C]"
+                          />
+                          <input
+                            type="text"
+                            value={founderForm.pillar1Description}
+                            onChange={(e) =>
+                              setFounderForm({
+                                ...founderForm,
+                                pillar1Description: e.target.value,
+                              })
+                            }
+                            className="w-full p-1.5 rounded border border-[#D8C7B5] bg-white text-[11px] focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+
+                        <div className="p-3 rounded-xl border border-[#E8DCCF] bg-[#FAF5EE]/60 space-y-1.5">
+                          <span className="font-bold text-[#285A3C] block">Pillar Card #2</span>
+                          <input
+                            type="text"
+                            value={founderForm.pillar2Title}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, pillar2Title: e.target.value })
+                            }
+                            placeholder="Empowerment"
+                            className="w-full p-1.5 rounded border border-[#D8C7B5] bg-white font-semibold focus:outline-none focus:border-[#285A3C]"
+                          />
+                          <input
+                            type="text"
+                            value={founderForm.pillar2Description}
+                            onChange={(e) =>
+                              setFounderForm({
+                                ...founderForm,
+                                pillar2Description: e.target.value,
+                              })
+                            }
+                            className="w-full p-1.5 rounded border border-[#D8C7B5] bg-white text-[11px] focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right: Section Header, Story Paragraphs & Quote */}
+                    <div className="lg:col-span-7 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="font-semibold text-[#1A3B2B] block">
+                            Section Eyebrow Tag
+                          </label>
+                          <input
+                            type="text"
+                            value={founderForm.eyebrowTag}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, eyebrowTag: e.target.value })
+                            }
+                            className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="font-semibold text-[#1A3B2B] block">
+                            Section Main Heading *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={founderForm.heading}
+                            onChange={(e) =>
+                              setFounderForm({ ...founderForm, heading: e.target.value })
+                            }
+                            className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white focus:outline-none focus:border-[#285A3C]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-semibold text-[#1A3B2B] block">
+                          Founder Story Paragraphs (leave a blank line between paragraphs)
+                        </label>
+                        <textarea
+                          rows={10}
+                          value={founderStoryText}
+                          onChange={(e) => setFounderStoryText(e.target.value)}
+                          className="w-full p-2.5 rounded-lg border border-[#D8C7B5] bg-white leading-relaxed focus:outline-none focus:border-[#285A3C]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="font-semibold text-[#1A3B2B] block">
+                          Highlighted Quote
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={founderForm.quote}
+                          onChange={(e) =>
+                            setFounderForm({ ...founderForm, quote: e.target.value })
+                          }
+                          className="w-full p-2 rounded-lg border border-[#D8C7B5] bg-white italic focus:outline-none focus:border-[#285A3C]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </form>
               </div>
             )}
 

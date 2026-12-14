@@ -3,6 +3,8 @@ import {
   DEFAULT_SITE_SETTINGS,
   normalizeExploreCategoriesConfig,
   normalizeCollectionFiltersConfig,
+  normalizeFounderSectionConfig,
+  normalizeSubpageHeroes,
   normalizeProductTypes,
   type Product,
   type ProductColorVariant,
@@ -1211,6 +1213,8 @@ export const productService = {
             productTypes: normalizeProductTypes(map.get('product_types')),
             exploreCategoriesConfig: normalizeExploreCategoriesConfig(map.get('explore_categories_config')),
             collectionFiltersConfig: normalizeCollectionFiltersConfig(map.get('collection_filters_config')),
+            founderSectionConfig: normalizeFounderSectionConfig(map.get('founder_section_config')),
+            subpageHeroes: normalizeSubpageHeroes(map.get('subpage_heroes_config')),
             delhiveryEnabled: bool('delhivery_enabled', DEFAULT_SITE_SETTINGS.delhiveryEnabled),
             delhiveryPickupLocation: str(
               'delhivery_pickup_location',

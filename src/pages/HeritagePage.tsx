@@ -5,8 +5,12 @@ import { SubpageHero } from '../components/common/SubpageHero';
 import { OptimizedPicture } from '../components/common/OptimizedPicture';
 import { SeoHead } from '../components/common/SeoHead';
 import { SITE_ORIGIN, buildBreadcrumbSchema, buildCanonicalUrl } from '../utils/seo';
+import { useStore } from '../context/StoreContext';
+import { DEFAULT_SUBPAGE_HEROES } from '../types';
 
 export const HeritagePage: React.FC = () => {
+  const { siteSettings } = useStore();
+  const heritageHero = siteSettings.subpageHeroes?.heritage || DEFAULT_SUBPAGE_HEROES.heritage;
   const canonicalUrl = buildCanonicalUrl('/heritage');
   const heritageJsonLd = {
     '@context': 'https://schema.org',
@@ -92,17 +96,17 @@ export const HeritagePage: React.FC = () => {
       />
       {/* 1. Hero Banner */}
       <SubpageHero
-        desktopImage="/assets/hero/subpageshero/heritagedesktop.png"
-        mobileImage="/assets/hero/subpageshero/heritagemobile.png"
-        tag="Our Sacred Roots"
-        title="Mythology & Heritage"
-        subtitle="At DORASANI, every weave carries a story — inspired by divine heritage, Dravidian temple art and the living traditions of South Indian artisans."
+        desktopImage={heritageHero.desktopImage}
+        mobileImage={heritageHero.mobileImage || heritageHero.desktopImage}
+        tag={heritageHero.tag}
+        title={heritageHero.title}
+        subtitle={heritageHero.subtitle}
         breadcrumbs={[
           { name: 'Home', path: '/' },
           { name: 'Mythology & Heritage' },
         ]}
-        textPosition="right"
-        highlights={['Temple Architecture Motifs', 'Living Handloom Traditions', 'Generations of Grace']}
+        textPosition={heritageHero.textPosition}
+        highlights={heritageHero.highlights}
         cta={{ label: 'Explore Our Story', href: '/about' }}
         secondaryCta={{ label: 'View Collection', href: '/shop' }}
       />

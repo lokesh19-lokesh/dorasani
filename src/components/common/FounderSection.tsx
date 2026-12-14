@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, HeartHandshake, Award, ArrowRight } from 'lucide-react';
 import { OptimizedPicture } from './OptimizedPicture';
+import { useStore } from '../../context/StoreContext';
+import { DEFAULT_FOUNDER_SECTION_CONFIG } from '../../types';
 
 interface FounderSectionProps {
   variant?: 'home' | 'about';
@@ -9,6 +11,12 @@ interface FounderSectionProps {
 
 export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home' }) => {
   const isHome = variant === 'home';
+  const { siteSettings } = useStore();
+  const cfg = siteSettings.founderSectionConfig || DEFAULT_FOUNDER_SECTION_CONFIG;
+  const storyParagraphs =
+    cfg.storyParagraphs && cfg.storyParagraphs.length > 0
+      ? cfg.storyParagraphs
+      : DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs;
 
   return (
     <section
@@ -24,14 +32,14 @@ export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home'
         <div className="bg-gradient-to-r from-[#FAF5EE] via-[#D0E9C0]/35 to-[#FAF5EE] border-b border-[#E8DCCF] px-4 sm:px-10 py-5 sm:py-8 text-center">
           <div className="inline-flex items-center gap-2 text-[10.5px] sm:text-xs font-bold tracking-[0.2em] sm:tracking-[0.22em] text-[#285A3C] uppercase">
             <span className="text-[#C29336]">✦</span>
-            <span>Meet Our Founder</span>
+            <span>{cfg.eyebrowTag}</span>
             <span className="text-[#C29336]">✦</span>
           </div>
           <h2
             id="founder-section-heading"
             className="font-serif-royal text-xl sm:text-3xl lg:text-[34px] font-bold text-[#1A3B2B] mt-2 leading-tight tracking-tight max-w-3xl mx-auto"
           >
-            The Heart Behind Dorasani Collections: Jyothi’s Journey
+            {cfg.heading}
           </h2>
           <div className="flex items-center justify-center gap-2 mt-3">
             <div className="w-10 sm:w-14 h-px bg-[#C29336]/70" />
@@ -47,8 +55,8 @@ export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home'
             <div className="lg:col-span-5 lg:sticky lg:top-28 space-y-4">
               <div className="relative rounded-2xl overflow-hidden border border-[#D8C7B5] shadow-md bg-[#FAF5EE] max-w-[440px] mx-auto aspect-[3/4]">
                 <OptimizedPicture
-                  src="/assets/jyothi.jpeg"
-                  alt="Jyothi, Founder of Dorasani Collections, wearing a traditional magenta and gold zari silk saree"
+                  src={cfg.imageUrl}
+                  alt={cfg.imageAlt}
                   width={960}
                   height={1280}
                   sizes="(max-width: 640px) 92vw, (max-width: 1024px) 440px, 420px"
@@ -58,13 +66,13 @@ export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home'
                 />
                 <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#1A3B2B]/95 via-[#1A3B2B]/55 to-transparent flex flex-col justify-end p-5 sm:p-6 text-white">
                   <span className="text-[11px] uppercase tracking-[0.2em] text-[#D0E9C0] font-semibold">
-                    Founder &amp; Visionary
+                    {cfg.roleLabel}
                   </span>
                   <p className="font-serif-royal text-2xl sm:text-[26px] font-bold text-[#FFF9F3] mt-0.5 leading-tight">
-                    Jyothi
+                    {cfg.name}
                   </p>
                   <p className="text-xs text-[#E3EFE0] mt-1">
-                    Engineer Turned Entrepreneur • 10+ Years in Textiles
+                    {cfg.credentials}
                   </p>
                 </div>
               </div>
@@ -76,9 +84,9 @@ export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home'
                     <Award className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#1A3B2B] break-words">Affordability</p>
+                    <p className="text-xs font-bold text-[#1A3B2B] break-words">{cfg.pillar1Title}</p>
                     <p className="text-[11px] text-[#4F6355] leading-snug mt-0.5 break-words">
-                      Elegant sarees &amp; custom frocks at pocket-friendly prices
+                      {cfg.pillar1Description}
                     </p>
                   </div>
                 </div>
@@ -87,9 +95,9 @@ export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home'
                     <HeartHandshake className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#1A3B2B] break-words">Empowerment</p>
+                    <p className="text-xs font-bold text-[#1A3B2B] break-words">{cfg.pillar2Title}</p>
                     <p className="text-[11px] text-[#4F6355] leading-snug mt-0.5 break-words">
-                      Training &amp; dignified livelihoods for women
+                      {cfg.pillar2Description}
                     </p>
                   </div>
                 </div>
@@ -98,52 +106,24 @@ export const FounderSection: React.FC<FounderSectionProps> = ({ variant = 'home'
 
             {/* Founder Story Narrative */}
             <div className="lg:col-span-7 space-y-4 sm:space-y-5 text-sm sm:text-[15px] text-[#3A443D] leading-relaxed font-roboto-slab">
-              <p className="text-[#1A3B2B] font-medium text-[15px] sm:text-base leading-relaxed">
-                Every thread at Dorasani Collections carries a story of resilience, passion, and a
-                dream woven with purpose. Behind this venture is our founder, Jyothi—an engineer
-                turned entrepreneur whose journey from the corporate tech world to building a
-                community-driven fashion brand is truly inspiring.
-              </p>
+              {storyParagraphs.map((paragraph, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0
+                      ? 'text-[#1A3B2B] font-medium text-[15px] sm:text-base leading-relaxed'
+                      : undefined
+                  }
+                >
+                  {paragraph}
+                </p>
+              ))}
 
-              <p>
-                Jyothi’s story began in the classrooms of Zilla Parishad High School, where she
-                developed a strong foundation of discipline and determination. She went on to pursue
-                her passion for science and engineering, graduating in Aeronautics from Pulla Reddy
-                Institute of Technology. After her marriage, her drive to keep learning led her into
-                the IT sector, where she trained in Software Testing, became a Certified Automation
-                Engineer, and worked at Syntel for nearly a year.
-              </p>
-
-              <p>
-                However, life took a beautiful turn when she was blessed with her first baby boy.
-                Stepping away from her corporate career to embrace motherhood, Jyothi discovered a
-                new calling—one that allowed her to channel her creativity, business acumen, and
-                desire to make a meaningful difference. Over the past 10 years, she has poured her
-                heart into successfully running Bhavani Matching Center, a trusted local destination
-                offering everything from fabrics, jewelry, bangles, and cosmetics to tailoring
-                materials at both retail and wholesale prices. A decade of listening to women’s
-                fashion needs gave her deep insight into quality, affordability, and style.
-              </p>
-
-              <p>
-                Dorasani Collections is the next chapter of that dream. Built on two core
-                pillars—affordability and empowerment—Jyothi envisioned a space where every woman
-                can enjoy elegant, budget-friendly sarees without compromising on quality.
-                Understanding modern tastes, she is also expanding the brand to transform beautiful
-                sarees into custom, designer-style frocks at pocket-friendly prices.
-              </p>
-
-              <p>
-                More than just a business, Dorasani Collections is Jyothi’s way of giving back. Her
-                mission is to recruit and train women who are looking to support their families,
-                giving them dignified livelihood opportunities and a space to grow.
-              </p>
-
-              <blockquote className="rounded-xl border-l-4 border-[#C29336] bg-[#FAF5EE] p-4 sm:p-5 text-[#1A3B2B] italic text-sm sm:text-[15px] leading-relaxed">
-                “When you shop at Dorasani Collections, you aren’t just buying a saree or a custom
-                outfit—you are supporting a mother’s dream, a decade of textile expertise, and a
-                growing community of empowered women.”
-              </blockquote>
+              {cfg.quote && (
+                <blockquote className="rounded-xl border-l-4 border-[#C29336] bg-[#FAF5EE] p-4 sm:p-5 text-[#1A3B2B] italic text-sm sm:text-[15px] leading-relaxed">
+                  {cfg.quote}
+                </blockquote>
+              )}
 
               <div className="pt-2 flex flex-wrap items-center gap-3 font-poppins">
                 {isHome ? (

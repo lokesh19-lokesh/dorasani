@@ -210,6 +210,20 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
     ? 'festive'
     : categorySlug || 'all';
 
+  const heroLookupKey = collectionKey === 'all' ? 'shop' : collectionKey;
+  const heroOverride = siteSettings.subpageHeroes?.[heroLookupKey];
+  const resolvedDesktopBanner = heroOverride?.desktopImage || desktopBanner || bannerImage || mobileBanner || '';
+  const resolvedMobileBanner =
+    heroOverride?.mobileImage || heroOverride?.desktopImage || mobileBanner || desktopBanner || bannerImage || '';
+  const resolvedBannerTag = heroOverride?.tag || bannerTag;
+  const resolvedTitle = heroOverride?.title || title;
+  const resolvedSubtitle = heroOverride?.subtitle || subtitle;
+  const resolvedHighlights =
+    heroOverride?.highlights && heroOverride.highlights.length > 0
+      ? heroOverride.highlights
+      : highlights;
+  const resolvedTextPosition = heroOverride?.textPosition || textPosition;
+
   // Merge Explore Categories global config + per-collection override
   const exploreConfig = siteSettings.exploreCategoriesConfig;
   const exploreOverride = exploreConfig.categoryOverrides?.[collectionKey] || {};
@@ -501,13 +515,13 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
     if (!seo) return undefined;
     return buildCollectionPageGraph({
       canonicalPath: seo.canonicalPath,
-      name: title,
-      description: seo.description,
-      image: seo.ogImage || desktopBanner || bannerImage,
+      name: resolvedTitle,
+      description: resolvedSubtitle || seo.description,
+      image: resolvedDesktopBanner || seo.ogImage,
       breadcrumbs: resolvedBreadcrumbs,
       products: sortedProducts,
     });
-  }, [seo, title, desktopBanner, bannerImage, resolvedBreadcrumbs, sortedProducts]);
+  }, [seo, resolvedTitle, resolvedSubtitle, resolvedDesktopBanner, resolvedBreadcrumbs, sortedProducts]);
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-12">
@@ -517,22 +531,22 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
           description={seo.description}
           canonicalPath={seo.canonicalPath}
           keywords={seo.keywords}
-          ogImage={seo.ogImage || desktopBanner || bannerImage}
-          ogImageAlt={seo.ogImageAlt || title}
+          ogImage={resolvedDesktopBanner || seo.ogImage}
+          ogImageAlt={seo.ogImageAlt || resolvedTitle}
           jsonLd={collectionJsonLd}
         />
       )}
       {/* 1. Hero Banner */}
-      {desktopBanner || mobileBanner || bannerImage ? (
+      {resolvedDesktopBanner || resolvedMobileBanner ? (
         <SubpageHero
-          desktopImage={desktopBanner || bannerImage || mobileBanner || ''}
-          mobileImage={mobileBanner || desktopBanner || bannerImage || ''}
-          tag={bannerTag}
-          title={title}
-          subtitle={subtitle}
+          desktopImage={resolvedDesktopBanner}
+          mobileImage={resolvedMobileBanner}
+          tag={resolvedBannerTag}
+          title={resolvedTitle}
+          subtitle={resolvedSubtitle}
           breadcrumbs={resolvedBreadcrumbs}
-          textPosition={textPosition}
-          highlights={highlights}
+          textPosition={resolvedTextPosition}
+          highlights={resolvedHighlights}
         />
       ) : (
         <div className="bg-[#FAF5EE] border-b border-[#D8C7B5] pt-4 pb-8 sm:pb-12 px-4 sm:px-8">
@@ -558,10 +572,10 @@ export const CollectionTemplate: React.FC<CollectionTemplateProps> = ({
 
             <div className="max-w-2xl">
               <h1 className="font-serif-royal text-2xl sm:text-4xl font-bold text-[#1A3B2B]">
-                {title}
+                {resolvedTitle}
               </h1>
               <p className="text-xs sm:text-sm text-[#4F6355] mt-1.5 leading-relaxed">
-                {subtitle}
+                {resolvedSubtitle}
               </p>
             </div>
           </div>

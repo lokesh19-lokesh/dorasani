@@ -569,6 +569,34 @@ export interface ProductReview {
   createdAt: string;
 }
 
+export interface FounderSectionConfig {
+  eyebrowTag: string;
+  heading: string;
+  imageUrl: string;
+  imageAlt: string;
+  roleLabel: string;
+  name: string;
+  credentials: string;
+  pillar1Title: string;
+  pillar1Description: string;
+  pillar2Title: string;
+  pillar2Description: string;
+  storyParagraphs: string[];
+  quote: string;
+}
+
+export interface SubpageHeroConfig {
+  desktopImage: string;
+  mobileImage: string;
+  tag: string;
+  title: string;
+  subtitle: string;
+  highlights: string[];
+  textPosition: 'left' | 'right' | 'center';
+}
+
+export type SubpageHeroesMap = Record<string, SubpageHeroConfig>;
+
 export interface SiteSettings {
   storeName: string;
   supportEmail: string;
@@ -590,6 +618,8 @@ export interface SiteSettings {
   productTypes: ProductTypeOption[];
   exploreCategoriesConfig: ExploreCategoriesConfig;
   collectionFiltersConfig: CollectionFiltersConfig;
+  founderSectionConfig: FounderSectionConfig;
+  subpageHeroes: SubpageHeroesMap;
   delhiveryEnabled: boolean;
   delhiveryPickupLocation: string;
   delhiveryOriginPincode: string;
@@ -896,6 +926,236 @@ export function normalizeCollectionFiltersConfig(raw: unknown): CollectionFilter
   };
 }
 
+export const DEFAULT_FOUNDER_SECTION_CONFIG: FounderSectionConfig = {
+  eyebrowTag: 'Meet Our Founder',
+  heading: 'The Heart Behind Dorasani Collections: Jyothi’s Journey',
+  imageUrl: '/assets/jyothi.jpeg',
+  imageAlt:
+    'Jyothi, Founder of Dorasani Collections, wearing a traditional magenta and gold zari silk saree',
+  roleLabel: 'Founder & Visionary',
+  name: 'Jyothi',
+  credentials: 'Engineer Turned Entrepreneur • 10+ Years in Textiles',
+  pillar1Title: 'Affordability',
+  pillar1Description: 'Elegant sarees & custom frocks at pocket-friendly prices',
+  pillar2Title: 'Empowerment',
+  pillar2Description: 'Training & dignified livelihoods for women',
+  storyParagraphs: [
+    'Every thread at Dorasani Collections carries a story of resilience, passion, and a dream woven with purpose. Behind this venture is our founder, Jyothi—an engineer turned entrepreneur whose journey from the corporate tech world to building a community-driven fashion brand is truly inspiring.',
+    'Jyothi’s story began in the classrooms of Zilla Parishad High School, where she developed a strong foundation of discipline and determination. She went on to pursue her passion for science and engineering, graduating in Aeronautics from Pulla Reddy Institute of Technology. After her marriage, her drive to keep learning led her into the IT sector, where she trained in Software Testing, became a Certified Automation Engineer, and worked at Syntel for nearly a year.',
+    'However, life took a beautiful turn when she was blessed with her first baby boy. Stepping away from her corporate career to embrace motherhood, Jyothi discovered a new calling—one that allowed her to channel her creativity, business acumen, and desire to make a meaningful difference. Over the past 10 years, she has poured her heart into successfully running Bhavani Matching Center, a trusted local destination offering everything from fabrics, jewelry, bangles, and cosmetics to tailoring materials at both retail and wholesale prices. A decade of listening to women’s fashion needs gave her deep insight into quality, affordability, and style.',
+    'Dorasani Collections is the next chapter of that dream. Built on two core pillars—affordability and empowerment—Jyothi envisioned a space where every woman can enjoy elegant, budget-friendly sarees without compromising on quality. Understanding modern tastes, she is also expanding the brand to transform beautiful sarees into custom, designer-style frocks at pocket-friendly prices.',
+    'More than just a business, Dorasani Collections is Jyothi’s way of giving back. Her mission is to recruit and train women who are looking to support their families, giving them dignified livelihood opportunities and a space to grow.',
+  ],
+  quote:
+    '“When you shop at Dorasani Collections, you aren’t just buying a saree or a custom outfit—you are supporting a mother’s dream, a decade of textile expertise, and a growing community of empowered women.”',
+};
+
+export const SUBPAGE_HERO_LABELS: Record<string, { label: string; path: string }> = {
+  shop: { label: 'Shop All', path: '/shop' },
+  sarees: { label: 'Sarees', path: '/collections/sarees' },
+  'ethnic-wear': { label: 'Ethnic Wear', path: '/collections/ethnic-wear' },
+  kurtis: { label: 'Kurthis', path: '/collections/kurtis' },
+  lehengas: { label: 'Lehengas', path: '/collections/lehengas' },
+  'kids-wear': { label: 'Kids Wear', path: '/collections/kids-wear' },
+  festive: { label: 'Festive Collection', path: '/collections/festive' },
+  'new-arrivals': { label: 'New Arrivals', path: '/collections/new-arrivals' },
+  bestsellers: { label: 'Bestsellers', path: '/collections/bestsellers' },
+  heritage: { label: 'Mythology & Heritage', path: '/heritage' },
+};
+
+export const DEFAULT_SUBPAGE_HEROES: SubpageHeroesMap = {
+  shop: {
+    desktopImage: '/assets/hero/subpageshero/ShopAllhero.png',
+    mobileImage: '/assets/hero/subpageshero/ShopAllheromobile.png',
+    tag: 'Royal Heritage Edit',
+    title: 'All Collections',
+    subtitle:
+      'Discover timeless South Indian fashion — pure silks, lehengas and festive ensembles designed for today.',
+    highlights: ['Hereditary Looms', 'Certified Pure Silks', 'Heirloom Craftsmanship'],
+    textPosition: 'left',
+  },
+  sarees: {
+    desktopImage: '/assets/hero/subpageshero/sareesdesktop.png',
+    mobileImage: '/assets/hero/subpageshero/sareesmobile.png',
+    tag: 'A Symbol of Tradition',
+    title: 'Dorasani Sarees',
+    subtitle:
+      'Inspired by timeless elegance and rooted in deep-seated values, Dorasani Sarees brings you authentic weaves, festive lehengas, and custom tailoring essentials. We treat every customer with the care of family and the assurance of uncompromising quality.',
+    highlights: ['Authentic Handloom Weaves', 'Uncompromising Quality', 'Family Trust & Care'],
+    textPosition: 'left',
+  },
+  'ethnic-wear': {
+    desktopImage: '/assets/hero/subpageshero/ethnic-weardesktop.png',
+    mobileImage: '/assets/hero/subpageshero/ethnic-wearmobile.png',
+    tag: 'Regal Silhouettes',
+    title: 'Elegance in Every Tradition',
+    subtitle:
+      'Gracefully tailored kurtas, floor-sweeping anarkalis and fusion sets designed for festivals, poojas and celebrations.',
+    highlights: ['Artisan Hand-Embroidery', 'Pure Breathable Fabrics', 'Regal Drapes & Cuts'],
+    textPosition: 'left',
+  },
+  kurtis: {
+    desktopImage: '/assets/hero/subpageshero/ethnic-weardesktop.png',
+    mobileImage: '/assets/hero/subpageshero/ethnic-wearmobile.png',
+    tag: 'Contemporary Grace',
+    title: 'Kurthis & Tunic Sets',
+    subtitle:
+      'Exquisitely tailored silk, chanderi, and organza kurthis adorned with delicate zari embroidery, paired for modern festive poise.',
+    highlights: ['Fine Zari Detailing', 'Pure Chanderi & Raw Silk', 'Modern Festive Drapes'],
+    textPosition: 'left',
+  },
+  lehengas: {
+    desktopImage: '/assets/hero/subpageshero/lehengasdesktop.png',
+    mobileImage: '/assets/hero/subpageshero/lehengasmobile.png',
+    tag: 'Royal Silhouettes',
+    title: 'The Lehengas Collection',
+    subtitle:
+      'Grand volumetric silhouettes, heavy temple zari borders and intricate handwork tailored for weddings and milestones.',
+    highlights: ['Voluminous Flares', 'Intricate Zardozi Work', 'Heirloom Keepsakes'],
+    textPosition: 'left',
+  },
+  'kids-wear': {
+    desktopImage: '/assets/hero/subpageshero/lehengasdesktop.png',
+    mobileImage: '/assets/hero/subpageshero/lehengasmobile.png',
+    tag: 'Little Royals',
+    title: 'Heritage Kids Wear',
+    subtitle:
+      "Adorable pure pattu pavadais, heritage silk lehengas, and miniature royal festive ensembles crafted for life's precious auspicious moments.",
+    highlights: ['Gentle Pure Silk Fabrics', 'Handloom Pattu Pavadai', 'Auspicious Festive Colors'],
+    textPosition: 'left',
+  },
+  festive: {
+    desktopImage: '/assets/hero/subpageshero/festivedesktop.png',
+    mobileImage: '/assets/hero/subpageshero/festivemobile.png',
+    tag: 'Celebration Edit',
+    title: 'Celebrate Every Sacred Moment',
+    subtitle:
+      'Auspicious temple hues, glowing zari weaves and heirloom silks curated for Diwali, Pongal and sacred celebrations.',
+    highlights: ['Auspicious Temple Colors', 'Handloom Pure Zari', 'Limited Festive Drops'],
+    textPosition: 'left',
+  },
+  'new-arrivals': {
+    desktopImage: '/assets/hero/subpageshero/new-arrivalsdesktop.png',
+    mobileImage: '/assets/hero/subpageshero/new-arrivalsmobile.png',
+    tag: 'Fresh Loom Drops',
+    title: 'New Arrivals',
+    subtitle:
+      'Fresh styles, timeless traditions. Explore the newest handpicked heirloom weaves, pastel palettes and temple classics.',
+    highlights: ['Latest Weave Drops', 'Contemporary South Indian Styles', 'Limited Yardage'],
+    textPosition: 'left',
+  },
+  bestsellers: {
+    desktopImage: '/assets/hero/subpageshero/bestsellersdesktop.png',
+    mobileImage: '/assets/hero/subpageshero/bestsellersmobile.png',
+    tag: 'Most Cherished',
+    title: 'Our Bestsellers',
+    subtitle:
+      'Timeless favourites, loved by many. Explore our most popular collections, chosen for their exceptional beauty, quality and elegance.',
+    highlights: [
+      '5-Star Patron Rating',
+      'Signature DORASANI Weaves',
+      'Restocked on Popular Demand',
+    ],
+    textPosition: 'left',
+  },
+  heritage: {
+    desktopImage: '/assets/hero/subpageshero/heritagedesktop.png',
+    mobileImage: '/assets/hero/subpageshero/heritagemobile.png',
+    tag: 'Our Sacred Roots',
+    title: 'Mythology & Heritage',
+    subtitle:
+      'At DORASANI, every weave carries a story — inspired by divine heritage, Dravidian temple art and the living traditions of South Indian artisans.',
+    highlights: ['Temple Architecture Motifs', 'Living Handloom Traditions', 'Generations of Grace'],
+    textPosition: 'right',
+  },
+};
+
+export function normalizeFounderSectionConfig(raw: unknown): FounderSectionConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ...DEFAULT_FOUNDER_SECTION_CONFIG,
+      storyParagraphs: [...DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs],
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const pick = (key: keyof FounderSectionConfig, fallback: string): string => {
+    const val = obj[key];
+    return typeof val === 'string' && val.trim() ? val.trim() : fallback;
+  };
+  const rawParagraphs = Array.isArray(obj.storyParagraphs)
+    ? obj.storyParagraphs.map((p) => String(p || '').trim()).filter(Boolean)
+    : [];
+  return {
+    eyebrowTag: pick('eyebrowTag', DEFAULT_FOUNDER_SECTION_CONFIG.eyebrowTag),
+    heading: pick('heading', DEFAULT_FOUNDER_SECTION_CONFIG.heading),
+    imageUrl: pick('imageUrl', DEFAULT_FOUNDER_SECTION_CONFIG.imageUrl),
+    imageAlt: pick('imageAlt', DEFAULT_FOUNDER_SECTION_CONFIG.imageAlt),
+    roleLabel: pick('roleLabel', DEFAULT_FOUNDER_SECTION_CONFIG.roleLabel),
+    name: pick('name', DEFAULT_FOUNDER_SECTION_CONFIG.name),
+    credentials: pick('credentials', DEFAULT_FOUNDER_SECTION_CONFIG.credentials),
+    pillar1Title: pick('pillar1Title', DEFAULT_FOUNDER_SECTION_CONFIG.pillar1Title),
+    pillar1Description: pick(
+      'pillar1Description',
+      DEFAULT_FOUNDER_SECTION_CONFIG.pillar1Description
+    ),
+    pillar2Title: pick('pillar2Title', DEFAULT_FOUNDER_SECTION_CONFIG.pillar2Title),
+    pillar2Description: pick(
+      'pillar2Description',
+      DEFAULT_FOUNDER_SECTION_CONFIG.pillar2Description
+    ),
+    storyParagraphs:
+      rawParagraphs.length > 0
+        ? rawParagraphs
+        : [...DEFAULT_FOUNDER_SECTION_CONFIG.storyParagraphs],
+    quote: pick('quote', DEFAULT_FOUNDER_SECTION_CONFIG.quote),
+  };
+}
+
+export function normalizeSubpageHeroes(raw: unknown): SubpageHeroesMap {
+  const result: SubpageHeroesMap = {};
+  for (const [key, def] of Object.entries(DEFAULT_SUBPAGE_HEROES)) {
+    result[key] = { ...def, highlights: [...def.highlights] };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return result;
+  }
+  const obj = raw as Record<string, unknown>;
+  for (const [slug, val] of Object.entries(obj)) {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const item = val as Record<string, unknown>;
+    const def = DEFAULT_SUBPAGE_HEROES[slug] || DEFAULT_SUBPAGE_HEROES.shop;
+    const desktopImage =
+      typeof item.desktopImage === 'string' && item.desktopImage.trim()
+        ? item.desktopImage.trim()
+        : def.desktopImage;
+    const mobileImage =
+      typeof item.mobileImage === 'string' && item.mobileImage.trim()
+        ? item.mobileImage.trim()
+        : typeof item.desktopImage === 'string' && item.desktopImage.trim()
+        ? item.desktopImage.trim()
+        : def.mobileImage;
+    const pos = item.textPosition;
+    const textPosition: 'left' | 'right' | 'center' =
+      pos === 'left' || pos === 'right' || pos === 'center' ? pos : def.textPosition;
+    const highlights = Array.isArray(item.highlights)
+      ? item.highlights.map((h) => String(h || '').trim()).filter(Boolean)
+      : [...def.highlights];
+    result[slug] = {
+      desktopImage,
+      mobileImage,
+      tag: typeof item.tag === 'string' && item.tag.trim() ? item.tag.trim() : def.tag,
+      title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : def.title,
+      subtitle:
+        typeof item.subtitle === 'string' && item.subtitle.trim()
+          ? item.subtitle.trim()
+          : def.subtitle,
+      highlights,
+      textPosition,
+    };
+  }
+  return result;
+}
+
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   storeName: 'Dorasani Sarees',
   supportEmail: 'dorasanisarees@gmail.com',
@@ -923,6 +1183,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   productTypes: DEFAULT_PRODUCT_TYPES,
   exploreCategoriesConfig: DEFAULT_EXPLORE_CATEGORIES_CONFIG,
   collectionFiltersConfig: DEFAULT_COLLECTION_FILTERS_CONFIG,
+  founderSectionConfig: DEFAULT_FOUNDER_SECTION_CONFIG,
+  subpageHeroes: DEFAULT_SUBPAGE_HEROES,
   delhiveryEnabled: true,
   delhiveryPickupLocation: 'DORASANI SAREES B2C',
   delhiveryOriginPincode: '500067',
